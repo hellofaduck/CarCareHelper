@@ -148,6 +148,13 @@ class ProfileScreenTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Vehicle profile").fetchSemanticsNodes().isNotEmpty()
         }
+        // The title composes together with the dialog's loading spinner; the
+        // form fields only land with the vehicle flow's first emission, so
+        // wait for the VIN field itself before typing (CI flake: the input
+        // raced the composition and onNodeWithText("VIN") found nothing).
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("VIN").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeRule.onNodeWithText("VIN").performTextInput("XTA210997")
         composeRule.onNodeWithText("СТС number").performTextInput("12 34 567890")
