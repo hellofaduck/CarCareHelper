@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -146,6 +147,11 @@ class PlanScreenTest {
         }
         composeRule.onNodeWithText("Major service").assertIsDisplayed()
 
+        // Same card-affordance race as the done_replan guard below: the title
+        // lands before the «Done» button is semantically available.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Done").fetchSemanticsNodes().isNotEmpty()
+        }
         // «Готово» asks first; cancel keeps the plan exactly as it was.
         composeRule.onNodeWithText("Done").performClick()
         dialogText("Plan completed").assertIsDisplayed()
@@ -196,6 +202,12 @@ class PlanScreenTest {
 
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("ТО-5").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The card's title composes before its action buttons are semantically
+        // available (CI flake: AssertionError at :208 — "Done" not found right
+        // after the title wait passed), so wait for the button itself.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Done").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Done").performClick()
         dialogText("Plan completed").assertIsDisplayed()
@@ -269,7 +281,12 @@ class PlanScreenTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Major service").fetchSemanticsNodes().isNotEmpty()
         }
-        // Delete is a distinct header icon, separate from the status buttons.
+        // Delete is a distinct header icon, separate from the status buttons;
+        // it lands with the card's affordances, after its title — wait for it
+        // (same race as the «Done» guards above).
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithContentDescription("Delete plan").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithContentDescription("Delete plan").performClick()
         composeRule.onNodeWithText("Delete?").assertIsDisplayed()
         composeRule.onNodeWithText("Delete").performClick()
@@ -452,7 +469,12 @@ class PlanScreenTest {
         // its affordances (the click injects at the node's coordinates).
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Зимние шины"))
         // The cancelled row carries the same delete affordance as the open
-        // cards; with no open plans its icon is the only one on screen.
+        // cards; with no open plans its icon is the only one on screen. The
+        // icon lands after the row title (same race as the deleteIcon guard
+        // above), so wait for it before tapping.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithContentDescription("Delete plan").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithContentDescription("Delete plan").performClick()
         composeRule.onNodeWithText("Delete?").assertIsDisplayed()
         composeRule.onNodeWithText("The plan will be permanently removed.").assertIsDisplayed()
