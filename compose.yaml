@@ -19,9 +19,13 @@ x-builder: &builder
   environment:
     GRADLE_USER_HOME: /cache/gradle
     TERM: dumb
-    # Robolectric android-all jars resolve through the shared cache volume;
-    # without this the JVM fetcher's network path is flaky in this VM.
-    JAVA_TOOL_OPTIONS: -Drobolectric.dependency.dir=/cache/gradle/robolectric-deps
+    # Robolectric offline mode is a LOCAL-ONLY OrbStack workaround (the JVM
+    # fetcher's network path is flaky in this VM) — scripts/env.sh exports it.
+    # CI leaves it unset so Robolectric downloads android-all jars itself on
+    # runners with plain internet; with it set, an empty cache volume (fresh
+    # runner) fails every Robolectric test (LocalDependencyResolver, no
+    # downloads). Empty default = no JVM tool options on CI.
+    JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:-}
 
 services:
   build:
