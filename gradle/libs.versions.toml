@@ -23,7 +23,7 @@ coroutines = "1.11.0"
 datetime = "0.8.0"
 serialization = "1.13.0" # JSON tree navigation (MyCar import parser) — no @Serializable codegen
 junit = "4.13.2"
-robolectric = "4.18-beta-1" # first line with linux-arm64 native runtime (4.17 fails Compose tests on arm64)
+robolectric = "4.19-beta-1" # first line with linux-arm64 native runtime (4.17 fails Compose tests on arm64)
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
