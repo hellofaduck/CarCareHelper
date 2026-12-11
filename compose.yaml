@@ -11,7 +11,9 @@ x-builder: &builder
   working_dir: /workspace
   volumes:
     - .:/workspace
-    - gradle-cache:/cache/gradle
+    # Gradle user home: named volume locally; CI overrides GRADLE_CACHE_DIR with a
+    # host dir (bind mount) so actions/cache can persist it across runs.
+    - ${GRADLE_CACHE_DIR:-gradle-cache}:/cache/gradle
     # Stable debug keystore: without this every container generates a fresh one
     # and APK signatures change between builds — making `adb install -r` fail
     # with INSTALL_FAILED_UPDATE_INCOMPATIBLE.

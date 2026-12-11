@@ -12,6 +12,11 @@ on:
 # local fallback on Apple Silicon).
 env:
   BUILDER_ARCH: amd64
+  # Bind-mounted into every builder container as /cache/gradle (see compose.yaml)
+  # and persisted by actions/cache below — without it each run re-downloads the
+  # whole dependency universe and is exposed to intermittent Maven Central /
+  # plugins.gradle.org CDN 404s on runner IPs.
+  GRADLE_CACHE_DIR: /home/runner/.cache/cch-gradle
 
 jobs:
   pipeline:
@@ -21,6 +26,18 @@ jobs:
         with:
           # gitleaks scans full git history
           fetch-depth: 0
+
+      # The bind-mounted cache dir must exist and be writable by the container's
+      # non-root builder user (same pattern as the android-home pre-create).
+      - name: Prepare gradle cache dir
+        run: mkdir -p "$GRADLE_CACHE_DIR" && chmod 777 "$GRADLE_CACHE_DIR"
+
+      - name: Cache gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/cch-gradle
+          key: gradle-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/gradle.lockfile') }}
+          restore-keys: gradle-
 
       - name: Build builder image
         run: docker compose build
