@@ -5,7 +5,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0" # pins AGP's built-in Kotlin (see root build.gradle.kts buildscript)
-ksp = "2.3.12" # 2.3.13 has a known regression (google/ksp#3286)
+ksp = "2.3.15" # 2.3.12 was the last pre-2.3.13-regression pin; 2.3.15 clears google/ksp#3286
 ktlintPlugin = "14.2.0"
 detekt = "1.23.8"
 detektComposeRules = "0.6.10" # latest available on Maven Central (verified)
