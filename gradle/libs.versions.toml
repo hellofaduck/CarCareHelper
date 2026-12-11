@@ -1,7 +1,7 @@
 # Single source of truth for dependency versions.
 # Keep in sync with docker/Dockerfile (SDK/JDK) — see CONTRIBUTING.md.
 
-# Keep in sync with docker/Dockerfile (JDK 21, platform android-37.0, build-tools 36.0.0)
+# Keep in sync with docker/Dockerfile (JDK 21, platform android-37.1, build-tools 36.0.0)
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0" # pins AGP's built-in Kotlin (see root build.gradle.kts buildscript)
@@ -10,7 +10,7 @@ ktlintPlugin = "14.2.0"
 detekt = "1.23.8"
 detektComposeRules = "0.6.10" # latest available on Maven Central (verified)
 cyclonedx = "3.6.1"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 nav3 = "1.2.0" # stable line per the navigation-3 skill migration guide
 activityCompose = "1.13.0"
 appcompat = "1.8.0" # latest stable of the 1.7.x line (verified on Google Maven); per-app locales via AppCompatDelegate

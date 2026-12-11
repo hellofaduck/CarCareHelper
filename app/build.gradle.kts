@@ -34,7 +34,14 @@ val releaseKeystore =
 
 android {
     namespace = "com.carcarehelper.app"
-    compileSdk = 37
+    // 37.1 — minor SDK releases need the CompileSdkSpec block (int cannot
+    // express the minor; AGP 8.13+). Keep in sync with docker/Dockerfile.
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
+    }
 
     defaultConfig {
         applicationId = "com.carcarehelper.app"
