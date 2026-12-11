@@ -46,7 +46,9 @@ Strategic scope lives in `docs/product.md`; publishing notes in `docs/PUBLISHING
 7. **Bugs go to GitHub Issues, never to TODO.md**. Every reported defect becomes
    an issue (bilingual template: `.github/ISSUE_TEMPLATE/bug_report.yml`);
    TODO.md holds only planned non-bug work and owner-gated orders. When a bug
-   is fixed, close the issue with the fixing commit hash.
+   is fixed, close the issue with the fixing commit hash. The owner's
+   «создай туду»/«добавь в туду» likewise means "create a GitHub issue" —
+   follow the `.zcode/skills/todo-to-issue` skill.
 
 ## Project skills (`.zcode/skills/`)
 
@@ -57,6 +59,8 @@ Strategic scope lives in `docs/product.md`; publishing notes in `docs/PUBLISHING
 - `carcare-emulator` — driving the local emulator: adb UI automation helpers,
   demo-data seeding, troubleshooting map (stylus overlay, IME traps, keyboard
   occlusion), rebuild/reinstall cycles.
+- `todo-to-issue` — the owner's «создай туду» means "create a GitHub issue"
+  via `scripts/gh.sh`, never a TODO.md entry.
 - Vendored upstream skills (agp-9-upgrade, testing-setup, navigation-3,
   android-permissions-security, r8-analyzer) — see `.zcode/skills-upstream/`.
 - iOS-port skill set (12 skills: `swiftui-pro`, `swiftui-expert-skill`,
