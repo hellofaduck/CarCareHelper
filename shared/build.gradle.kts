@@ -28,7 +28,15 @@ val isMacHost = System.getProperty("os.name").lowercase().contains("mac")
 kotlin {
     androidLibrary {
         namespace = "com.carcarehelper.app.shared"
-        compileSdk = 37
+        // 37.1 — minor SDK releases need the CompileSdkSpec block (int cannot
+        // express the minor); same form as :app (AGP 8.13+). Keep in sync with
+        // docker/Dockerfile.
+        compileSdk {
+            version =
+                release(37) {
+                    minorApiLevel = 1
+                }
+        }
         minSdk = 26
     }
 
