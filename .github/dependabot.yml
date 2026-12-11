@@ -10,6 +10,13 @@ updates:
     directory: /docker
     schedule:
       interval: weekly
+    ignore:
+      # Builder image stays on the JDK LTS line: detekt 1.23 caps
+      # --jvm-target at 22, so a JDK 24 base image fails lint outright
+      # (PR #2). Move 21 → next LTS deliberately, with a detekt upgrade
+      # that supports newer targets.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
