@@ -1,20 +1,28 @@
 # GitHub CLI container — push, issues, releases. Companion to the heavyweight
 # builder image; deliberately tiny (alpine + git + gh). gh is NOT in alpine's
 # apk repos, so it comes from the official release tarball, version- and
-# sha256-pinned (checksum for linux_arm64; bump both ARGs together on updates).
+# sha256-pinned per architecture (BuildKit fills TARGETARCH: arm64 locally,
+# amd64 on CI runners — bump version + BOTH checksums together on updates).
 # Auth comes from GH_TOKEN (compose mounts ~/.config/carcarehelper/gh.env as
 # an optional env_file — never committed).
 FROM alpine:3.21
 
 ARG GH_VERSION=2.107.0
 ARG GH_ARM64_SHA256=2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f
+ARG GH_AMD64_SHA256=3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270
+ARG TARGETARCH
 
-RUN apk add --no-cache git curl ca-certificates \
+RUN case "$TARGETARCH" in \
+        arm64) GH_SHA256="$GH_ARM64_SHA256" ;; \
+        amd64) GH_SHA256="$GH_AMD64_SHA256" ;; \
+        *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && apk add --no-cache git curl ca-certificates \
     && curl -fsSL -o /tmp/gh.tgz \
-       "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_arm64.tar.gz" \
-    && echo "${GH_ARM64_SHA256}  /tmp/gh.tgz" | sha256sum -c - \
+       "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${TARGETARCH}.tar.gz" \
+    && echo "${GH_SHA256}  /tmp/gh.tgz" | sha256sum -c - \
     && tar -xzf /tmp/gh.tgz -C /usr/local/bin --strip-components=2 \
-       "gh_${GH_VERSION}_linux_arm64/bin/gh" \
+       "gh_${GH_VERSION}_linux_${TARGETARCH}/bin/gh" \
     && rm /tmp/gh.tgz \
     && gh --version
 
