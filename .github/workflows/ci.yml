@@ -33,7 +33,7 @@ jobs:
         run: mkdir -p "$GRADLE_CACHE_DIR" && chmod 777 "$GRADLE_CACHE_DIR"
 
       - name: Cache gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /home/runner/.cache/cch-gradle
           key: gradle-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'app/gradle.lockfile') }}
