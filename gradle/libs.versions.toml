@@ -4,7 +4,7 @@
 # Keep in sync with docker/Dockerfile (JDK 21, platform android-37.0, build-tools 36.0.0)
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21" # pins AGP's built-in Kotlin (see root build.gradle.kts buildscript)
+kotlin = "2.5.0" # pins AGP's built-in Kotlin (see root build.gradle.kts buildscript)
 ksp = "2.3.12" # 2.3.13 has a known regression (google/ksp#3286)
 ktlintPlugin = "14.2.0"
 detekt = "1.23.8"
