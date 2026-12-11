@@ -82,6 +82,8 @@ scripts/emulator.sh     # boot local preview emulator (host-side; no KVM in mac 
 scripts/install.sh      # install debug APK on emulator/device + launch (host adb)
 scripts/ios-build.sh    # iOS app for the simulator (host: version sync + xcodegen + xcodebuild)
 scripts/ios-check.sh    # iOS build + Swift Testing unit tests (host)
+scripts/gh.sh           # GitHub ops in Docker (gh + git): push, issues, releases;
+                        # one-time GH_TOKEN in ~/.config/carcarehelper/gh.env
 BUILDER_ARCH=amd64 scripts/build.sh   # Rosetta fallback (arm64 breakage only)
 ```
 

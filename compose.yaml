@@ -80,6 +80,26 @@ services:
     <<: *builder
     command: bash
 
+  gh:
+    # GitHub CLI + git for push/issue/release ops — host has no gh (global
+    # rule: missing CLI → docker). NOT a builder: tiny alpine image, no JDK.
+    # Auth: one-time GH_TOKEN in ~/.config/carcarehelper/gh.env (chmod 600),
+    # mounted as an OPTIONAL env_file so the pipeline stays green without it.
+    # Entry point: scripts/gh.sh (push subcommand routes through the
+    # gh-entrypoint git dispatcher above).
+    build:
+      context: ./docker
+      dockerfile: gh.Dockerfile
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    environment:
+      GH_PROMPT_DISABLED: "1"
+      TERM: dumb
+    env_file:
+      - path: ${HOME}/.config/carcarehelper/gh.env
+        required: false
+
 volumes:
   gradle-cache:
   android-home:
