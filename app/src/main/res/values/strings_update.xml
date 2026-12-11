@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the GitHub Releases self-updater (single build; automatic
+     checks are opt-in); keep in sync with values-ru. -->
+<resources>
+    <!-- Update card (Settings tab, always rendered) -->
+    <string name="update_section_title">Update</string>
+    <string name="update_current_version">Current version: %1$s</string>
+    <string name="update_auto_title">Automatic updates from GitHub</string>
+    <string name="update_auto_summary">Check for updates once a day</string>
+    <string name="update_action_check">Check for updates</string>
+    <string name="update_status_checking">Checking…</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_action_download">Download</string>
+    <string name="update_status_downloading">Downloading… %1$d%%</string>
+    <string name="update_action_install">Install</string>
+
+    <!-- Update outcomes (snackbars) -->
+    <string name="update_result_uptodate">You are on the latest version</string>
+    <string name="update_error_not_found">No releases found</string>
+    <string name="update_error_network">Network error — check your connection and try again</string>
+    <string name="update_error_checksum">The downloaded file is corrupted. Please try again.</string>
+    <string name="update_error_generic">Update failed</string>
+</resources>

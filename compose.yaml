@@ -1,0 +1,81 @@
+# Docker pipeline for CarCareHelper. Entry points live in scripts/ — prefer those.
+#
+# Native arm64 by default (Apple Silicon + AGP 9.5 linux_arm64 build tools).
+# Rosetta fallback: BUILDER_ARCH=amd64 scripts/build.sh
+name: carcarehelper
+
+x-builder: &builder
+  build:
+    context: ./docker
+  platform: linux/${BUILDER_ARCH:-arm64}
+  working_dir: /workspace
+  volumes:
+    - .:/workspace
+    - gradle-cache:/cache/gradle
+    # Stable debug keystore: without this every container generates a fresh one
+    # and APK signatures change between builds — making `adb install -r` fail
+    # with INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+    - android-home:/home/builder/.android
+  environment:
+    GRADLE_USER_HOME: /cache/gradle
+    TERM: dumb
+    # Robolectric android-all jars resolve through the shared cache volume;
+    # without this the JVM fetcher's network path is flaky in this VM.
+    JAVA_TOOL_OPTIONS: -Drobolectric.dependency.dir=/cache/gradle/robolectric-deps
+
+services:
+  build:
+    <<: *builder
+    command: ./gradlew --no-daemon assembleDebug
+
+  test:
+    <<: *builder
+    # :shared:jvmTest explicitly — the global `test` task does not exist on a
+    # KMP module, so commonTest would otherwise never run in Docker (it runs
+    # on the macOS host via scripts/ios-test.sh instead).
+    command: ./gradlew --no-daemon test :shared:jvmTest
+
+  lint:
+    <<: *builder
+    command: ./gradlew --no-daemon ktlintCheck detekt lint
+
+  scan-deps:
+    <<: *builder
+    command: >-
+      sh -c './gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath --write-locks
+      && osv-scanner scan -L app/gradle.lockfile'
+
+  scan-secrets:
+    <<: *builder
+    command: >-
+      sh -c 'mkdir -p build/reports
+      && gitleaks git /workspace --redact --no-banner --verbose
+      --report-format json --report-path build/reports/gitleaks-report.json'
+
+  release:
+    <<: *builder
+    # Signed release APK + in-container verification. Needs release/keystore.properties
+    # (+ the .jks it points to): scripts/release.sh init locally, CI secrets in
+    # release.yml. Without them gradle leaves the APK unsigned and apksigner fails
+    # closed. zipalign/apksigner are x86_64-only SDK binaries — on Apple Silicon run
+    # under BUILDER_ARCH=amd64 (docs/PUBLISHING.md). Build-tools version mirrors the
+    # docker/Dockerfile ARG. ($$ = literal $ for compose interpolation.)
+    command: >-
+      sh -c './gradlew --no-daemon :app:assembleRelease
+      && BT=$$ANDROID_HOME/build-tools/36.0.0
+      && APK=app/build/outputs/apk/release/app-release.apk
+      && "$$BT/zipalign" -c -p 4 "$$APK"
+      && "$$BT/apksigner" verify --print-certs "$$APK"'
+
+  sbom:
+    <<: *builder
+    # CycloneDX SBOM for the release pipeline (.github/workflows/release.yml).
+    command: ./gradlew --no-daemon :app:cyclonedxBom
+
+  shell:
+    <<: *builder
+    command: bash
+
+volumes:
+  gradle-cache:
+  android-home:

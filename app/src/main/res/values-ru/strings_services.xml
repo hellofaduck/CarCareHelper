@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки вкладки «Сервисы» (пресеты сервисов + история работ) и поля
+      ссылки на карту общей формы пресета. Отдельный файл — чтобы параллельные
+      воркстримы не правили values/strings.xml и strings_plan.xml. -->
+<resources>
+    <!-- Вкладка нижней навигации + заголовок экрана -->
+    <string name="tab_services">Сервисы</string>
+    <string name="services_title">Сервисы</string>
+
+    <!-- Список сервисов -->
+    <string name="services_empty_title">Сервисов пока нет</string>
+    <string name="services_empty_text">Добавьте сервисы, которыми пользуетесь, — их контакты и историю работ на ваших автомобилях.</string>
+    <string name="action_add_service">Добавить сервис</string>
+    <string name="services_edit_cd">Изменить сервис</string>
+    <string name="services_open_in_maps">Открыть в Яндекс.Картах</string>
+    <string name="services_no_maps_app">Карты не найдены</string>
+
+    <!-- Форма пресета: поле ссылки на карту (общее с редактором пресетов на вкладке «План») -->
+    <string name="services_field_maps_url">Ссылка на карту (необязательно)</string>
+
+    <!-- История работ конкретного сервиса -->
+    <string name="services_history_title">Работы: %1$s</string>
+    <string name="services_history_back_cd">Вернуться к списку сервисов</string>
+    <string name="services_history_empty_title">Работ пока нет</string>
+    <string name="services_history_empty_text">Здесь появятся записи таймлайна, у которых место совпадает с этим сервисом.</string>
+</resources>

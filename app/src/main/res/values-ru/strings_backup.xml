@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки только для подсистемы резервного копирования; синхронизировать с values/strings_backup.xml. -->
+<resources>
+    <!-- Карточка резервного копирования (вкладка «Настройки») -->
+    <string name="backup_section_title">Резервная копия</string>
+    <string name="backup_hint_not_configured">Сохраняйте данные в папку на Google Диске (или у другого файлового провайдера). Хранится только последняя копия.</string>
+    <string name="backup_status_configured">Папка подключена. Свежая копия создаётся автоматически не чаще раза в сутки при запуске приложения.</string>
+    <string name="backup_last_run">Последняя копия: %1$s</string>
+    <string name="backup_last_never">Копий ещё нет</string>
+    <string name="backup_action_choose_folder">Выбрать папку</string>
+    <string name="backup_action_change_folder">Сменить папку</string>
+    <string name="backup_action_backup_now">Создать копию</string>
+    <string name="backup_action_disable">Отключить</string>
+    <string name="backup_running">Создаётся копия…</string>
+
+    <!-- Результаты резервного копирования (снекбары) -->
+    <string name="backup_result_folder_saved">Папка для копий сохранена</string>
+    <string name="backup_result_disabled">Автоматическое копирование отключено</string>
+    <string name="backup_result_success">Копия создана: %1$s</string>
+    <string name="backup_result_no_folder">Сначала выберите папку для копий</string>
+    <string name="backup_result_failed">Не удалось создать копию: %1$s</string>
+
+    <!-- Восстановление из копии (карточка «Резервная копия», вкладка «Настройки») -->
+    <string name="backup_restore_action">Восстановить из копии</string>
+    <string name="backup_restore_running">Восстановление…</string>
+    <string name="backup_restore_dialog_title">Восстановление из копии</string>
+    <string name="backup_restore_dialog_from">Копия от %1$s</string>
+    <string name="backup_restore_dialog_warning">Восстановление заменит ВСЕ текущие данные.</string>
+    <string name="backup_restore_dialog_vehicles">Автомобилей в копии: %1$d</string>
+    <string name="backup_restore_dialog_replace">Заменить</string>
+    <string name="backup_restore_result_invalid">Файл не является резервной копией CarCareHelper</string>
+    <string name="backup_restore_result_failed">Не удалось восстановить данные: %1$s</string>
+    <string name="backup_restore_result_success">Данные восстановлены.</string>
+    <string name="backup_restore_restarting">Данные восстановлены. Перезапуск…</string>
+    <string name="backup_restore_reopen_manually">Данные восстановлены — откройте приложение снова</string>
+</resources>

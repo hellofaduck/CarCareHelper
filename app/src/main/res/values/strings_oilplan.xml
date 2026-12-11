@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the «Time to change the oil» proposal card on the Plan tab;
+     keep in sync with values-ru. -->
+<resources>
+    <!-- The card offers exactly two actions: hide (quiet until the due window
+         changes) and postpone until a picked date (quiet through that day,
+         back the day after). -->
+    <string name="oil_plan_proposal_title">Time to change the oil</string>
+    <string name="oil_plan_proposal_due_date">Due by %1$s</string>
+    <string name="oil_plan_proposal_due_km">Due at %1$s km</string>
+    <string name="oil_plan_proposal_due_both">Due by %1$s or %2$s km</string>
+    <string name="oil_plan_proposal_hide">Hide</string>
+    <string name="oil_plan_proposal_snooze">Postpone until…</string>
+    <string name="oil_plan_snooze_dialog_title">Postpone the oil change</string>
+    <string name="oil_plan_snooze_dialog_text">The card stays hidden until the chosen date and returns the day after it.</string>
+</resources>

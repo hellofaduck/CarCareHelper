@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the Parts tab (wear parts + tires) and the operation form.
+      Kept in a separate file so parallel workstreams never edit values/strings.xml. -->
+<resources>
+    <!-- Parts tab sections and states; the parts section reads "Consumables"
+         to not duplicate the TopAppBar title "Parts" right above it. -->
+    <string name="parts_section_parts">Consumables</string>
+    <string name="parts_section_tires">Tires</string>
+    <string name="parts_no_vehicle_text">Add a car in the Timeline tab to start tracking parts and tires.</string>
+    <string name="parts_list_empty_title">No parts yet</string>
+    <string name="parts_list_empty_text">Add oil, filters or brake pads with a replacement interval to see their wear here.</string>
+    <string name="tires_list_empty_title">No tire sets yet</string>
+    <string name="tires_list_empty_text">Add your summer and winter sets to follow their mileage and swaps.</string>
+    <string name="action_add_part">Add part</string>
+    <string name="action_add_tire_set">Add tire set</string>
+    <string name="parts_untracked">No replacement interval</string>
+    <string name="parts_overdue">Overdue</string>
+    <string name="parts_due_now">Due now</string>
+    <string name="parts_remaining">%1$s left</string>
+    <string name="parts_forecast">Forecast: %1$s</string>
+    <string name="part_status_replaced">Replaced</string>
+    <string name="part_status_removed">Removed</string>
+
+    <!-- Part archive and lifecycle actions -->
+    <string name="parts_archive_title">Archive (%1$d)</string>
+    <string name="parts_archive_toggle_cd">Expand or collapse the archive</string>
+    <string name="part_edit_cd">Edit part</string>
+    <string name="parts_action_reset_wear">Reset wear</string>
+    <string name="action_remove_part">Remove</string>
+    <string name="part_remove_title">Remove part?</string>
+    <string name="part_remove_text">%1$s will be moved to the archive together with its wear history.</string>
+    <string name="field_removal_date">Removal date</string>
+    <string name="field_removal_odometer">Odometer at removal, km (optional)</string>
+    <string name="field_removal_before_install">The removal date is earlier than the install date</string>
+    <string name="field_removal_below_install">The odometer is below the install reading</string>
+    <string name="part_form_edit_title">Edit part</string>
+    <string name="part_form_replacement_title">Install a replacement part?</string>
+    <string name="part_form_replacement_text">Optional: the removed part is already in the archive. The fields are prefilled from it.</string>
+    <string name="action_skip">Skip</string>
+    <string name="part_history_installed">Installed %1$s</string>
+    <string name="part_history_removed">Removed %1$s</string>
+    <string name="part_history_ran">Ran %1$s</string>
+    <string name="part_history_unknown">—</string>
+    <plurals name="parts_days_left">
+        <item quantity="one">~%1$d day</item>
+        <item quantity="other">~%1$d days</item>
+    </plurals>
+    <!-- Months segment of the remaining text: the shared formatter renders the
+          duration («9 mo.» / «1 yr 3 mo.»), the tilde keeps the 30-day approximation mark. -->
+    <string name="parts_months_approx">~%1$s</string>
+
+    <!-- Compact month-count durations (ui/timeline/TimelineFormatters.formatMonths) -->
+    <plurals name="duration_months_short">
+        <item quantity="one">%1$d mo.</item>
+        <item quantity="other">%1$d mo.</item>
+    </plurals>
+    <plurals name="duration_years_short">
+        <item quantity="one">%1$d yr.</item>
+        <item quantity="other">%1$d yr.</item>
+    </plurals>
+    <plurals name="duration_years_months_short">
+        <item quantity="one">%1$d yr %2$d mo.</item>
+        <item quantity="other">%1$d yr %2$d mo.</item>
+    </plurals>
+
+    <!-- Part form -->
+    <string name="part_form_title">New part</string>
+    <string name="field_part_name">Name</string>
+    <string name="field_part_name_empty">Enter a name</string>
+    <string name="field_part_tag">Tag (optional)</string>
+    <string name="field_interval_km">Interval, km (optional)</string>
+    <string name="field_interval_months">Interval, months (optional)</string>
+    <string name="field_interval_positive">Enter a positive number</string>
+    <string name="field_number_invalid">Enter a number</string>
+    <string name="field_install_date">Install date</string>
+    <string name="field_install_odometer">Odometer at install, km (optional)</string>
+    <string name="field_notes">Notes (optional)</string>
+
+    <!-- Tires -->
+    <string name="tire_status_installed">Installed</string>
+    <string name="tire_status_awaiting">Awaiting</string>
+    <string name="tire_status_retired">Retired</string>
+    <string name="tire_season_summer">Summer</string>
+    <string name="tire_season_winter">Winter</string>
+    <string name="tire_season_all_season">All-season</string>
+    <string name="tire_mileage">Mileage %1$s</string>
+    <string name="tire_never_installed">Not installed yet</string>
+    <string name="action_install">Install</string>
+    <string name="action_retire">Retire</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="tire_install_title">Install tire set</string>
+    <string name="tire_install_text">Set \"%1$s\" will be installed. Choose the fate of the current set below.</string>
+    <string name="tire_retire_title">Retire tire set?</string>
+    <string name="tire_retire_text">The set %1$s will be retired and can no longer be installed.</string>
+    <string name="tire_service_title">Tire swap: %1$s</string>
+    <string name="tire_form_title">New tire set</string>
+    <string name="tire_form_edit_title">Edit tire set</string>
+    <string name="tire_edit_cd">Edit tire set</string>
+    <string name="field_tire_brand">Brand</string>
+    <string name="field_tire_brand_empty">Enter a brand</string>
+    <string name="field_tire_model">Model (optional)</string>
+    <string name="field_tire_size">Size (optional)</string>
+    <string name="field_tire_season">Season</string>
+    <string name="field_odometer_km">Odometer, km</string>
+    <string name="tires_retired_title">Retired tires (%1$d)</string>
+    <string name="tires_retired_toggle_cd">Expand or collapse the retired tires</string>
+    <string name="tire_retired_at">Retired %1$s</string>
+
+    <!-- Operation form (timeline) -->
+    <string name="operation_form_new_title">New record</string>
+    <string name="operation_form_edit_title">Edit record</string>
+    <string name="action_add_operation">Add record</string>
+    <string name="operation_delete_cd">Delete record</string>
+    <string name="field_operation_title">Title</string>
+    <string name="field_operation_title_empty">Enter a title</string>
+    <string name="field_category">Category</string>
+    <string name="field_date">Date</string>
+    <string name="field_operation_odometer">Odometer, km (optional)</string>
+    <string name="operation_odometer_warning">Below the last reading — check for a typo</string>
+
+    <!-- Timeline vehicle/odometer hero -->
+    <string name="timeline_hero_edit_odometer">Update mileage</string>
+    <string name="timeline_update_odometer_title">Update mileage</string>
+    <string name="field_operation_details">Works and parts (optional)</string>
+    <string name="field_parts_cost">Parts cost, ₽ (optional)</string>
+    <string name="field_labor_cost">Labor cost, ₽ (optional)</string>
+    <string name="field_total_cost">Total, ₽</string>
+    <string name="total_cost_auto">Calculated automatically</string>
+    <string name="field_place">Place (optional)</string>
+    <string name="field_comment">Comment (optional)</string>
+    <string name="date_field_value_fmt">%1$s: %2$s</string>
+    <string name="operation_edit_cd">Edit record</string>
+
+    <!-- Operation form: optional works/parts table -->
+    <string name="operation_table_enable">Works and parts table</string>
+    <string name="operation_table_remove">Remove table</string>
+    <string name="operation_table_remove_title">Remove table?</string>
+    <string name="operation_table_remove_text">The table rows will be removed; their sums will fill the parts and labor cost fields.</string>
+    <string name="operation_table_remove_confirm">Remove</string>
+    <string name="operation_section_works">Works</string>
+    <string name="operation_section_parts">Parts</string>
+    <string name="operation_table_add_work">Add work</string>
+    <string name="operation_table_add_part">Add part</string>
+    <string name="operation_item_cost">Cost, ₽</string>
+    <string name="operation_table_delete_row_cd">Delete row</string>
+
+    <!-- Deletion (shared by every entity's confirm dialog; defined once here) -->
+    <string name="action_delete">Delete</string>
+    <string name="delete_confirm_title">Delete?</string>
+    <string name="delete_confirm_text_operation">The record will be permanently removed from the timeline.</string>
+    <string name="delete_confirm_text_part">The part and its wear history will be permanently removed.</string>
+    <string name="part_delete_cd">Delete part</string>
+    <string name="tire_install_old_set_label">Old set \"%1$s\" — what to do?</string>
+    <string name="tire_install_old_store">To storage (reinstall later)</string>
+    <string name="tire_install_old_retire">Retire for good</string>
+</resources>

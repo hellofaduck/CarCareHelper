@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки для опциональных фильтров таймлайна (год / тип работ); синхронизировать с values/strings_filters.xml. -->
+<resources>
+    <!-- Карточка таймлайна (вкладка «Настройки»): переключатель «Фильтры на таймлайне» -->
+    <string name="settings_show_timeline_filters">Показывать фильтры на таймлайне</string>
+
+    <!-- Фильтры под карточкой «Пробег» (вкладка «Таймлайн») -->
+    <string name="timeline_filter_year">Год</string>
+    <string name="timeline_filter_work_type">Тип работ</string>
+    <string name="timeline_filter_all">Все</string>
+
+    <!-- Варианты типа работ: виды строк, из которых собрана лента -->
+    <string name="timeline_filter_kind_operation">Записи</string>
+    <string name="timeline_filter_kind_odometer">Изменения пробега</string>
+    <string name="timeline_filter_kind_oil_check">Проверки масла</string>
+</resources>

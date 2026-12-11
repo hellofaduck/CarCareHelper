@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки самостоятельного обновления через GitHub Releases (единая сборка;
+     автоматические проверки включаются вручную); синхронизировать с
+     values/strings_update.xml. -->
+<resources>
+    <!-- Карточка обновления (вкладка «Настройки», отображается всегда) -->
+    <string name="update_section_title">Обновление</string>
+    <string name="update_current_version">Текущая версия: %1$s</string>
+    <string name="update_auto_title">Автоматическое обновление с GitHub</string>
+    <string name="update_auto_summary">Проверять наличие обновлений раз в сутки</string>
+    <string name="update_action_check">Проверить обновления</string>
+    <string name="update_status_checking">Проверяем…</string>
+    <string name="update_available">Доступна версия %1$s</string>
+    <string name="update_action_download">Скачать</string>
+    <string name="update_status_downloading">Загрузка… %1$d%%</string>
+    <string name="update_action_install">Установить</string>
+
+    <!-- Результаты обновления (снекбары) -->
+    <string name="update_result_uptodate">У вас последняя версия</string>
+    <string name="update_error_not_found">Релизы не найдены</string>
+    <string name="update_error_network">Ошибка сети — проверьте подключение и попробуйте ещё раз</string>
+    <string name="update_error_checksum">Загруженный файл повреждён. Попробуйте ещё раз.</string>
+    <string name="update_error_generic">Не удалось обновить приложение</string>
+</resources>

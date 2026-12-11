@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the optional timeline filter dropdowns (year / work type); keep in sync with values-ru. -->
+<resources>
+    <!-- Timeline card (Settings tab): the "show timeline filters" toggle -->
+    <string name="settings_show_timeline_filters">Show timeline filters</string>
+
+    <!-- Filter dropdowns under the Mileage hero (Timeline tab) -->
+    <string name="timeline_filter_year">Year</string>
+    <string name="timeline_filter_work_type">Work type</string>
+    <string name="timeline_filter_all">All</string>
+
+    <!-- Work-type options: the kinds of rows the feed is built from -->
+    <string name="timeline_filter_kind_operation">Records</string>
+    <string name="timeline_filter_kind_odometer">Odometer updates</string>
+    <string name="timeline_filter_kind_oil_check">Oil checks</string>
+</resources>

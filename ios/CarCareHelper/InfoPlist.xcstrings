@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCalendarsWriteOnlyAccessUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CarCareHelper needs write-only calendar access to open a pre-filled event for a plan's due date. The event is only saved when you confirm it in the system calendar editor."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложению CarCareHelper нужен доступ к календарю только для записи, чтобы открыть предзаполненное событие на дату плановой работы. Событие сохранится только после подтверждения в системном редакторе календаря."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

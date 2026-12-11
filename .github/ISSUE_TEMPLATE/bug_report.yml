@@ -1,0 +1,41 @@
+name: "Bug report / Баг-репорт"
+description: "Something works incorrectly / Что-то работает неправильно"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! / Спасибо, что нашли время сообщить о баге!
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / Что произошло?
+      description: |
+        Steps to reproduce, expected vs actual behaviour.
+        Шаги воспроизведения, ожидаемое против фактического.
+      placeholder: "1. Open … / Открываю …"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version / Версия приложения
+      description: "Settings → Update → Current version / Настройки → Обновление → Текущая версия"
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: App language / Язык интерфейса
+      options:
+        - "English"
+        - "Русский"
+        - "System / Системный"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or additional context / Скриншоты или дополнительный контекст
+      description: "Optional / Необязательно"

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the oil level check feature (profile section + reminders);
+     keep in sync with values-ru. -->
+<resources>
+    <!-- Profile: «Проверка уровня масла» section -->
+    <string name="oil_section_title">Oil level checks</string>
+    <string name="oil_interval_label">Reminder interval</string>
+    <string name="oil_interval_off">Off</string>
+    <string name="oil_interval_caption">Every %1$d days</string>
+    <string name="oil_delete_check_cd">Delete check</string>
+    <string name="oil_delete_confirm_text">Delete the check of %1$s at %2$d%%? Deleting the last one also rewinds the reminder countdown.</string>
+    <string name="oil_record_check">Record a check</string>
+    <string name="oil_history_empty">No checks yet — record the first one to start tracking consumption.</string>
+
+    <!-- Record-check dialog -->
+    <string name="oil_check_dialog_title">Oil level check</string>
+    <string name="oil_field_date">Date</string>
+    <string name="oil_field_odometer">Odometer, km (optional)</string>
+    <string name="oil_field_level">Level</string>
+    <string name="oil_level_percent">%1$d%%</string>
+    <string name="oil_level_slider_cd">Oil level: %1$d%%</string>
+
+    <!-- Consumption hint between two consecutive checks -->
+    <string name="oil_delta_down">−%1$d%%</string>
+    <string name="oil_delta_up">+%1$d%%</string>
+    <!-- Quoted so Android keeps the spaces inside the parentheses. -->
+    <string name="oil_consumption_rate">%1$s ml / 1000 km</string>
+    <string name="oil_rate_vs_previous">(vs previous: %1$s)</string>
+    <string name="oil_delta_ml">" (%1$s ml)"</string>
+    <plurals name="oil_hint_days">
+        <item quantity="one">%1$s in %2$d day</item>
+        <item quantity="other">%1$s in %2$d days</item>
+    </plurals>
+    <!-- Quoted so Android keeps the leading space before the slash. -->
+    <string name="oil_hint_km">" / %1$s km"</string>
+
+    <!-- Oil level check reminder -->
+    <string name="notifications_oil_check">Check the oil level</string>
+    <string name="oil_check_due_soon">Check due soon</string>
+    <string name="oil_check_overdue">Check overdue</string>
+    <string name="calendar_event_oil_title">%1$s: oil level check</string>
+</resources>

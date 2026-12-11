@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тосты для действия «В календарь» в уведомлении; синхронизировать с values/strings_calendar.xml. -->
+<resources>
+    <string name="calendar_insert_success">Событие добавлено в календарь</string>
+    <!-- Показывается, когда в Calendar Provider нет календаря для записи;
+         уведомление остаётся, чтобы действие можно было повторить. -->
+    <string name="calendar_insert_error_no_calendar">Не удалось добавить событие: нет календаря, доступного для записи. Проверьте, что календарь видим и синхронизируется</string>
+    <string name="calendar_insert_error_generic">Не удалось добавить событие: календарь отклонил запись. Попробуйте ещё раз.</string>
+    <string name="calendar_insert_error_stale">Не удалось добавить событие: действие уведомления устарело. Нажмите «В календарь» ещё раз.</string>
+</resources>

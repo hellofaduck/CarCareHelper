@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки для настроек приложения (переключатель темы); синхронизировать с values/strings_settings.xml. -->
+<resources>
+    <!-- Карточка оформления (вкладка «Настройки») -->
+    <string name="appearance_section_title">Оформление</string>
+    <string name="theme_option_system">Системная</string>
+    <string name="theme_option_light">Светлая</string>
+    <string name="theme_option_dark">Тёмная</string>
+
+    <!-- Карточка таймлайна (вкладка «Настройки»); заголовок переиспользует timeline_title -->
+    <string name="settings_show_odometer_changes">Показывать изменения пробега</string>
+</resources>

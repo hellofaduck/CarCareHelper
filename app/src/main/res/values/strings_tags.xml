@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Display names for known part tags. Tags are free text stored in
+      PartEntity.tag (importers, manual input); PartTagLocalizer resolves the
+      known ones to these resources, unknown tags pass through as-is.
+      values-ru carries the canonical Russian names the dictionary matches. -->
+<resources>
+    <string name="part_tag_filter">Filter</string>
+    <string name="part_tag_air_filter">Air filter</string>
+    <string name="part_tag_oil_filter">Oil filter</string>
+    <string name="part_tag_fuel_filter">Fuel filter</string>
+    <string name="part_tag_cabin_filter">Cabin filter</string>
+    <string name="part_tag_brake_system">Brake system</string>
+    <string name="part_tag_brake_discs">Brake discs</string>
+    <string name="part_tag_brake_pads">Brake pads</string>
+    <string name="part_tag_spark_plugs">Spark plugs</string>
+    <string name="part_tag_oil">Oil</string>
+    <string name="part_tag_antifreeze">Antifreeze</string>
+    <string name="part_tag_brake_fluid">Brake fluid</string>
+    <string name="part_tag_washer_fluid">Washer fluid</string>
+    <string name="part_tag_battery">Battery</string>
+    <string name="part_tag_belt">Belt</string>
+    <string name="part_tag_timing_belt">Timing belt</string>
+    <string name="part_tag_tires">Tires</string>
+    <string name="part_tag_wipers">Wipers</string>
+    <string name="part_tag_shock_absorbers">Shock absorbers</string>
+    <string name="part_tag_clutch">Clutch</string>
+    <string name="part_tag_bulbs">Bulbs</string>
+    <!-- Values actually written by the importers: MyCar `type` and the legacy
+         CSV `Категория` column. -->
+    <string name="part_tag_engine">Engine</string>
+    <string name="part_tag_transmission">Transmission</string>
+    <string name="part_tag_spare_part">Part</string>
+</resources>

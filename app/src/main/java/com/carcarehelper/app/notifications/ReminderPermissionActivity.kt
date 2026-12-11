@@ -1,0 +1,126 @@
+package com.carcarehelper.app.notifications
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import com.carcarehelper.app.R
+import com.carcarehelper.app.core.reminders.Reminder
+
+/**
+ * Transparent helper activity launched from a notification's "add to
+ * calendar" action when the calendar permissions are missing. Requests BOTH
+ * of them (READ_CALENDAR and WRITE_CALENDAR) in one system request — finding
+ * a writable calendar needs read, inserting the event needs write — with
+ * rationale first, and completes the pending insert. Private and excluded
+ * from recents; shows no UI of its own beyond system dialogs.
+ *
+ * The pending reminder survives recreation (the system permission dialog can
+ * destroy this activity underneath itself): it is re-packed into saved
+ * instance state exactly the way [ReminderExtras] packs it into an Intent.
+ * [insertCompleted] is persisted too — after a recreation-with-grant the
+ * activity result registry re-delivers the granted result in onStart, and
+ * without the guard onCreate and the callback would each insert an event.
+ */
+class ReminderPermissionActivity : ComponentActivity() {
+    private var pendingReminder: Reminder? = null
+    private var insertCompleted = false
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val reminder = pendingReminder
+            when {
+                grants.allCalendarPermissionsGranted() && reminder != null -> completeInsert(reminder)
+                // Result delivered before the reminder was (re)stored: the
+                // action payload is gone and nothing was inserted — say so.
+                grants.allCalendarPermissionsGranted() -> failWith(R.string.calendar_insert_error_stale)
+                // Neither dialog would return: the user chose "don't ask
+                // again" (or denied with the system toggle) — the only way
+                // forward is the app's settings page.
+                !canShowRequestRationale() -> openAppSettings()
+            }
+            finish()
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        insertCompleted =
+            savedInstanceState?.getBoolean(STATE_INSERT_COMPLETED, false) ?: false
+        val reminder =
+            savedInstanceState?.let { ReminderExtras.get(it) } ?: ReminderExtras.get(intent)
+        if (reminder == null) {
+            finish()
+            return
+        }
+        pendingReminder = reminder
+        if (CalendarPermissions.hasWriteCalendarPermission(this)) {
+            completeInsert(reminder)
+            finish()
+            return
+        }
+        if (canShowRequestRationale()) {
+            showRationale()
+        } else {
+            permissionLauncher.launch(CALENDAR_PERMISSIONS)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingReminder?.let { ReminderExtras.put(outState, it) }
+        outState.putBoolean(STATE_INSERT_COMPLETED, insertCompleted)
+    }
+
+    private fun canShowRequestRationale(): Boolean =
+        CALENDAR_PERMISSIONS.any { shouldShowRequestPermissionRationale(it) }
+
+    private fun Map<String, Boolean>.allCalendarPermissionsGranted(): Boolean =
+        CALENDAR_PERMISSIONS.all { this[it] == true }
+
+    private fun showRationale() {
+        // Explicit dialog theme: this activity itself is translucent.
+        AlertDialog
+            .Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.calendar_permission_rationale_title)
+            .setMessage(R.string.calendar_permission_rationale_text)
+            .setPositiveButton(R.string.action_continue) { _, _ ->
+                permissionLauncher.launch(CALENDAR_PERMISSIONS)
+            }.setNegativeButton(R.string.action_cancel) { _, _ -> finish() }
+            .show()
+    }
+
+    private fun completeInsert(reminder: Reminder) {
+        if (insertCompleted) return
+        insertCompleted = true
+        val result = CalendarEventWriter.insertEventResult(this, reminder)
+        if (result == CalendarInsertResult.Success) {
+            SharedPrefsShownReminderStore(this).markShown(reminder.shownKey)
+            ReminderNotifier.cancel(this, ReminderNotifier.reminderNotificationId(reminder))
+        }
+        CalendarInsertFeedback.show(this, result)
+    }
+
+    private fun failWith(messageRes: Int) {
+        Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            },
+        )
+    }
+
+    private companion object {
+        val CALENDAR_PERMISSIONS =
+            arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+        const val STATE_INSERT_COMPLETED =
+            "com.carcarehelper.app.notifications.state.INSERT_COMPLETED"
+    }
+}

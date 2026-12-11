@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toasts for the notification's "add to calendar" action; keep in sync with values-ru. -->
+<resources>
+    <string name="calendar_insert_success">Event added to calendar</string>
+    <!-- Shown when the Calendar Provider has no writable calendar; the
+         notification stays so the action can be retried after a fix. -->
+    <string name="calendar_insert_error_no_calendar">Couldn\'t add the event: no writable calendar. Check that a calendar is visible and syncing.</string>
+    <string name="calendar_insert_error_generic">Couldn\'t add the event: the calendar rejected it. Try again.</string>
+    <string name="calendar_insert_error_stale">Couldn\'t add the event: the notification action expired. Try again from the notification.</string>
+</resources>

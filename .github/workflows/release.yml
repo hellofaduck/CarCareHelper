@@ -1,0 +1,140 @@
+# Tag-driven release (docs/PUBLISHING.md "Auto-update" contracts). Push a
+# vX.Y.Z tag — created by `scripts/release.sh bump` — and this publishes a
+# GitHub Release whose APK asset name and `sha256:` body line the in-app
+# self-updater parses. Required secrets (one-time, printed by
+# `scripts/release.sh init`): KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS,
+# KEY_PASSWORD.
+name: release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never publish two releases concurrently; a second run queues.
+concurrency:
+  group: release
+
+# GitHub runners are amd64 — same Dockerfile, native there (Rosetta is only a
+# local fallback on Apple Silicon). The SDK zipalign/apksigner used by the
+# release service are x86_64-only, so amd64 is a hard requirement here.
+env:
+  BUILDER_ARCH: amd64
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # tag gate + git-cliff changelog need full history and tags
+          fetch-depth: 0
+
+      - name: Tag gate (latest tag == app versionName)
+        run: scripts/release.sh verify-tag
+
+      # Reusing ci.yml keeps ONE definition of the pipeline: a release can only
+      # publish what CI would accept (build, test, lint, gitleaks, osv-scanner).
+      # Trade-off: the builder image is rebuilt on this job's fresh runner.
+      - name: Full check pipeline (build, test, lint, scans)
+        uses: ./.github/workflows/ci.yml
+
+      - name: Restore release signing material from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "Missing secret: $v (see scripts/release.sh init summary)"; exit 1; }
+          done
+          mkdir -p release
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > release/carcarehelper-release.jks
+          umask 077
+          cat > release/keystore.properties <<EOF
+          storeFile=release/carcarehelper-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+          chmod 600 release/carcarehelper-release.jks release/keystore.properties
+
+      - name: Build signed release APK (Docker, zipalign + apksigner in-container)
+        run: |
+          docker compose build
+          scripts/release-build.sh
+
+      - name: Stage release artifacts (updater asset-name contract)
+        run: |
+          VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+          VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)"
+          [ -n "$VERSION_NAME" ] && [ -n "$VERSION_CODE" ] \
+            || { echo "could not read versionName/versionCode from app/build.gradle.kts"; exit 1; }
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk \
+            "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}.apk"
+          # Fail closed if the name ever violates the updater contract
+          # (ReleaseInfo.kt: ^CarCareHelper-(.+)-(\d+)\.apk$).
+          [[ "$(basename "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}.apk")" =~ ^CarCareHelper-(.+)-([0-9]+)\.apk$ ]] \
+            || { echo "asset name violates the updater contract"; exit 1; }
+          {
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "APK_SHA256=$(sha256sum "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}.apk" | awk '{print $1}')"
+          } >> "$GITHUB_ENV"
+
+      - name: Generate SBOM (CycloneDX, Docker)
+        run: |
+          docker compose run --rm sbom
+          # :app:cyclonedxBom (aggregate) default output for plugin 3.5.1;
+          # the -direct/ variant must NOT be picked instead.
+          BOM="app/build/reports/cyclonedx/bom.json"
+          [ -f "$BOM" ] || BOM="$(find app/build/reports -name bom.json -not -path '*cyclonedx-direct*' | head -1)"
+          [ -f "$BOM" ] || { echo "cyclonedx bom.json not found under app/build/reports"; exit 1; }
+          cp "$BOM" "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}-sbom.json"
+
+      - name: Generate changelog (git-cliff from builder image, pinned binary)
+        run: |
+          # git-cliff is pinned (GIT_CLIFF_VERSION) and checksum-verified inside
+          # docker/Dockerfile — same single-image strategy as the rest of the
+          # pipeline, no separate registry pull.
+          NOTES="$(docker compose run --rm shell git-cliff --latest --strip header)"
+          # Drop the section heading ("## [vX.Y.Z] ...") and keep the rest: a
+          # squashed single-commit history yields an empty section — fall back
+          # to the annotated tag message body then.
+          BODY="$(printf '%s\n' "$NOTES" | grep -v '^## \[' | sed '/^[[:space:]]*$/d' || true)"
+          if [ -z "$BODY" ]; then
+            NOTES="$(git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME")"
+          fi
+          printf '%s\n' "$NOTES" > dist/release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat dist/release-notes.md
+            echo
+            echo "## Installation / Установка"
+            echo
+            echo "Download \`CarCareHelper-${VERSION_NAME}-${VERSION_CODE}.apk\` and install it (Android will ask to allow installs from this source)."
+            echo "Скачайте APK и установите его — Android запросит разрешение на установку из этого источника."
+            echo
+            echo "The in-app updater (off by default) verifies downloads against the checksum below:"
+            echo
+            echo "sha256: ${APK_SHA256}"
+          } > dist/release-body.md
+          # Updater contract (ReleaseInfo.kt): ^sha256: <64 lowercase hex>$ —
+          # fail BEFORE publishing if the line is missing or malformed.
+          grep -Eq '^sha256: [0-9a-f]{64}$' dist/release-body.md \
+            || { echo "FATAL: sha256 line missing/malformed in release body"; cat dist/release-body.md; exit 1; }
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file dist/release-body.md \
+            --verify-tag \
+            "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}.apk" \
+            "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}-sbom.json"

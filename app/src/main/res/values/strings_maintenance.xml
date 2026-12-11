@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the «ТО» (routine maintenance) feature: the routine-part flag
+      on consumables, the «ТО» event flag on timeline operations and the
+      matching timeline badge. Kept in a separate file so parallel workstreams
+      never edit the shared strings files. -->
+<resources>
+    <!-- Part form: the part belongs to the vehicle's standard maintenance routine. -->
+    <string name="field_part_routine_service">Part of routine maintenance</string>
+
+    <!-- Operation form + timeline badge: the record is a scheduled service («ТО»). -->
+    <string name="maintenance_routine_label">Routine service</string>
+    <string name="operation_routine_service_hint">Parts marked as routine maintenance restart their wear from this record</string>
+</resources>

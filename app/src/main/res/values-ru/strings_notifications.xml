@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки только для подсистемы уведомлений; синхронизировать с values/strings_notifications.xml. -->
+<resources>
+    <!-- Канал уведомлений -->
+    <string name="notifications_channel_name">Напоминания</string>
+
+    <!-- Напоминания о расходниках -->
+    <string name="reminder_threshold_approaching">Скоро потребуется замена</string>
+    <string name="reminder_threshold_critical">Пора менять</string>
+    <string name="reminder_threshold_overdue">Замена просрочена</string>
+    <string name="reminder_due_at_km">Срок на %1$s км</string>
+    <string name="reminder_due_on_date">Срок %1$s</string>
+
+    <!-- Напоминания об окончании страховки -->
+    <plurals name="insurance_days_left">
+        <item quantity="one">Остался %1$d день</item>
+        <item quantity="few">Осталось %1$d дня</item>
+        <item quantity="many">Осталось %1$d дней</item>
+        <item quantity="other">Осталось %1$d дня</item>
+    </plurals>
+    <string name="insurance_expired_on">Срок действия истёк %1$s</string>
+    <!-- Префикс, чтобы не зависеть от строк экрана «План». -->
+    <string name="notifications_insurance_osago">ОСАГО</string>
+    <string name="notifications_insurance_kasko">КАСКО</string>
+    <string name="notifications_insurance_custom">Другой полис</string>
+
+    <!-- Напоминание об одометре -->
+    <string name="odometer_nudge_title">Одометр не обновлялся</string>
+    <plurals name="odometer_nudge_text">
+        <item quantity="one">Последняя запись была %1$d день назад. Добавьте новую.</item>
+        <item quantity="few">Последняя запись была %1$d дня назад. Добавьте новую.</item>
+        <item quantity="many">Последняя запись была %1$d дней назад. Добавьте новую.</item>
+        <item quantity="other">Последняя запись была %1$d дня назад. Добавьте новую.</item>
+    </plurals>
+
+    <!-- Действия в уведомлениях -->
+    <string name="action_add_to_calendar">В календарь</string>
+    <string name="action_hide">Скрыть</string>
+    <string name="action_snooze_one_day">Сутки</string>
+    <string name="action_snooze_one_week">Неделю</string>
+    <string name="action_snooze_one_month">Месяц</string>
+
+    <!-- События календаря, созданные из напоминаний -->
+    <string name="calendar_event_part_title">%1$s: замена</string>
+    <string name="calendar_event_insurance_title">%1$s: окончание</string>
+
+    <!-- Обоснование запроса READ_CALENDAR + WRITE_CALENDAR (ReminderPermissionActivity) -->
+    <string name="calendar_permission_rationale_title">Доступ к календарю</string>
+    <string name="calendar_permission_rationale_text">Чтобы добавить напоминание в календарь, приложению нужны права на чтение и запись календаря. Все данные остаются на устройстве.</string>
+    <string name="action_continue">Продолжить</string>
+    <string name="notifications_body_fmt">%1$s. %2$s</string>
+    <!-- В каждом напоминании указана машина -->
+    <string name="notification_title_with_vehicle">%1$s · %2$s</string>
+    <string name="odometer_nudge_text_many">Пробег давно не обновлялся: %1$s. Добавьте свежие показания.</string>
+
+    <!-- Запрос разрешения на уведомления внутри приложения (карточка на вкладке «План») -->
+    <string name="notifications_off_title">Напоминания выключены</string>
+    <string name="notifications_off_text">Разрешите уведомления, чтобы узнавать об износе деталей, окончании страховок и устаревшем пробеге. Других уведомлений приложение не присылает.</string>
+    <string name="notifications_off_enable">Включить</string>
+    <string name="notifications_off_open_settings">Открыть настройки приложения</string>
+    <string name="notifications_rationale_title">Разрешите уведомления</string>
+    <string name="notifications_rationale_text">CarCareHelper присылает только напоминания об обслуживании: износ деталей, окончание страховок, устаревший пробег. Без рекламы и рассылок.</string>
+</resources>

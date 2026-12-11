@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the vehicle switcher, the profile dialog and the Settings tab;
+     keep in sync with values-ru. -->
+<resources>
+    <!-- Bottom navigation Settings tab (gear) -->
+    <string name="tab_settings">Settings</string>
+
+    <!-- Settings tab -->
+    <string name="settings_title">Settings</string>
+
+    <!-- Shared vehicle switcher (top bar) -->
+    <string name="switcher_no_vehicle">No car</string>
+    <string name="switcher_open_cd">Choose vehicle</string>
+    <string name="switcher_add_vehicle">+ Add vehicle</string>
+    <string name="switcher_open_stats_cd">Open statistics</string>
+    <string name="vehicle_stats_screen_title">Statistics</string>
+    <string name="action_close">Close</string>
+    <string name="switcher_edit_profile_cd">Edit vehicle profile</string>
+
+    <!-- Profile dialog (pencil in the switcher) -->
+    <string name="profile_screen_title">Vehicle profile</string>
+    <string name="vehicle_delete_action">Delete car</string>
+    <string name="vehicle_delete_confirm_text">“%1$s” will be deleted for good together with its whole history — %2$d records, consumables, tires, policies, plans and documents.</string>
+    <string name="profile_sts_front">СТС — front side</string>
+    <string name="profile_sts_back">СТС — back side</string>
+    <string name="profile_sts_attach">Attach</string>
+    <string name="profile_sts_replace">Replace</string>
+    <string name="profile_sts_other">Other files</string>
+</resources>

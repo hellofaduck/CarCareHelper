@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CarCareHelper</string>
+
+    <!-- Bottom navigation tabs (Settings lives in strings_profile.xml) -->
+    <string name="tab_timeline">Timeline</string>
+    <string name="tab_parts">Parts</string>
+    <string name="tab_plan">Plan</string>
+
+    <!-- Add vehicle dialog + profile form: the name is optional (a car without
+         one is shown as "make model"), make and model are required. -->
+    <string name="add_vehicle_dialog_title">New car</string>
+    <string name="field_vehicle_name">Name (optional)</string>
+    <string name="field_vehicle_make">Make</string>
+    <string name="field_vehicle_make_empty">Enter the make</string>
+    <string name="field_vehicle_model">Model</string>
+    <string name="field_vehicle_model_empty">Enter the model</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_add_vehicle">Add vehicle</string>
+
+    <!-- Timeline tab -->
+    <string name="timeline_title">Timeline</string>
+    <string name="timeline_empty_title">No car yet</string>
+    <string name="timeline_empty_text">Add your car to start keeping its maintenance history.</string>
+    <string name="timeline_odometer_label">Current odometer</string>
+    <string name="timeline_no_odometer">No readings yet</string>
+    <string name="unit_km">%1$s km</string>
+    <string name="cost_rub">%1$s ₽</string>
+    <string name="timeline_no_operations">No records yet</string>
+    <string name="timeline_no_operations_hint">Maintenance and repair entries will appear here.</string>
+    <string name="timeline_hero_title">Mileage</string>
+    <string name="timeline_odometer_change">Odometer update</string>
+    <!-- Inline banner when the timeline's data stream failed (iOS; tapping hides it) -->
+    <string name="timeline_error_text">Some records could not be loaded. Try reopening the tab.</string>
+    <string name="timeline_error_dismiss">Dismiss</string>
+    <string name="category_maintenance">Maintenance</string>
+    <string name="category_repair">Repair</string>
+    <string name="category_tuning">Tuning</string>
+    <string name="category_tire_service">Tire service</string>
+    <string name="category_part">Part</string>
+    <string name="category_other">Other</string>
+
+    <!-- Parts tab (skeleton until workstream F) -->
+    <string name="parts_title">Parts</string>
+    <string name="parts_coming_soon_text">Consumables and parts tracking will appear here.</string>
+
+    <!-- Plan tab (skeleton) -->
+    <string name="plan_title">Plan</string>
+    <string name="plan_coming_soon_text">The maintenance plan and reminders will appear here.</string>
+
+    <!-- Shared coming-soon placeholder -->
+    <string name="coming_soon_title">Coming in the next update</string>
+    <string name="section_coming_soon_text">This section will appear in the next update.</string>
+
+    <!-- Vehicle profile (dialog opened from the top switcher pencil) -->
+    <string name="vehicle_section_documents">Documents</string>
+</resources>

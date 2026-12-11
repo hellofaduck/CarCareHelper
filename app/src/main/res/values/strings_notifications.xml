@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the notifications workstream only; keep in sync with values-ru. -->
+<resources>
+    <!-- Notification channel -->
+    <string name="notifications_channel_name">Reminders</string>
+
+    <!-- Part wear reminders -->
+    <string name="reminder_threshold_approaching">Replacement due soon</string>
+    <string name="reminder_threshold_critical">Replace now</string>
+    <string name="reminder_threshold_overdue">Replacement overdue</string>
+    <string name="reminder_due_at_km">Due at %1$s km</string>
+    <string name="reminder_due_on_date">Due on %1$s</string>
+
+    <!-- Insurance expiry reminders -->
+    <plurals name="insurance_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="insurance_expired_on">Expired on %1$s</string>
+    <!-- Prefixed to stay independent of the strings used by the plan UI. -->
+    <string name="notifications_insurance_osago">OSAGO</string>
+    <string name="notifications_insurance_kasko">KASKO</string>
+    <string name="notifications_insurance_custom">Custom policy</string>
+
+    <!-- Odometer nudge -->
+    <string name="odometer_nudge_title">Odometer not updated</string>
+    <plurals name="odometer_nudge_text">
+        <item quantity="one">Last reading was %1$d day ago. Add a fresh one.</item>
+        <item quantity="other">Last reading was %1$d days ago. Add a fresh one.</item>
+    </plurals>
+
+    <!-- Notification actions -->
+    <string name="action_add_to_calendar">To calendar</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_snooze_one_day">1 day</string>
+    <string name="action_snooze_one_week">1 week</string>
+    <string name="action_snooze_one_month">1 month</string>
+
+    <!-- Calendar events created from reminders -->
+    <string name="calendar_event_part_title">%1$s: replacement</string>
+    <string name="calendar_event_insurance_title">%1$s: expiry</string>
+
+    <!-- READ_CALENDAR + WRITE_CALENDAR rationale (ReminderPermissionActivity) -->
+    <string name="calendar_permission_rationale_title">Calendar access</string>
+    <string name="calendar_permission_rationale_text">To add the reminder to your calendar, CarCareHelper needs read and write access to the calendar. Everything stays on your device.</string>
+    <string name="action_continue">Continue</string>
+    <string name="notifications_body_fmt">%1$s. %2$s</string>
+    <!-- Every reminder names the car it belongs to -->
+    <string name="notification_title_with_vehicle">%1$s · %2$s</string>
+    <string name="odometer_nudge_text_many">Odometer not updated for a while: %1$s. Add fresh readings.</string>
+
+    <!-- In-app request for the notification permission (Plan tab card) -->
+    <string name="notifications_off_title">Reminders are off</string>
+    <string name="notifications_off_text">Allow notifications to hear about worn parts, expiring policies and a stale odometer. The app sends nothing else.</string>
+    <string name="notifications_off_enable">Turn on</string>
+    <string name="notifications_off_open_settings">Open app settings</string>
+    <string name="notifications_rationale_title">Allow notifications</string>
+    <string name="notifications_rationale_text">CarCareHelper sends only maintenance reminders: worn parts, expiring policies and a stale odometer. No ads, no newsletters.</string>
+</resources>

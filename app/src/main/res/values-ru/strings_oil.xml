@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки функции «Проверить уровень масла» (секция в профиле + напоминания);
+     держать в синхроне с values. -->
+<resources>
+    <!-- Секция «Проверка уровня масла» в профиле -->
+    <string name="oil_section_title">Проверка уровня масла</string>
+    <string name="oil_interval_label">Интервал напоминания</string>
+    <string name="oil_interval_off">Выкл</string>
+    <string name="oil_interval_caption">Каждые %1$d дней</string>
+    <string name="oil_delete_check_cd">Удалить проверку</string>
+    <string name="oil_delete_confirm_text">Удалить проверку %1$s с уровнем %2$d%%? Удаление последней записи также отматывает отсчёт напоминания.</string>
+    <string name="oil_record_check">Записать проверку</string>
+    <string name="oil_history_empty">Пока нет проверок — запишите первую, чтобы следить за расходом.</string>
+
+    <!-- Диалог записи проверки -->
+    <string name="oil_check_dialog_title">Проверка уровня масла</string>
+    <string name="oil_field_date">Дата</string>
+    <string name="oil_field_odometer">Пробег, км (необязательно)</string>
+    <string name="oil_field_level">Уровень</string>
+    <string name="oil_level_percent">%1$d%%</string>
+    <string name="oil_level_slider_cd">Уровень масла: %1$d%%</string>
+
+    <!-- Подсказка о расходе между двумя соседними проверками -->
+    <string name="oil_delta_down">−%1$d%%</string>
+    <string name="oil_delta_up">+%1$d%%</string>
+    <!-- В кавычках, чтобы Android не обрезал пробелы внутри скобок. -->
+    <string name="oil_consumption_rate">%1$s мл / 1000 км</string>
+    <string name="oil_rate_vs_previous">(к прошлой: %1$s)</string>
+    <string name="oil_delta_ml">" (%1$s мл)"</string>
+    <plurals name="oil_hint_days">
+        <item quantity="one">%1$s за %2$d день</item>
+        <item quantity="few">%1$s за %2$d дня</item>
+        <item quantity="many">%1$s за %2$d дней</item>
+        <item quantity="other">%1$s за %2$d дня</item>
+    </plurals>
+    <!-- В кавычках, чтобы Android не обрезал ведущий пробел перед слэшем. -->
+    <string name="oil_hint_km">" / %1$s км"</string>
+
+    <!-- Напоминание «Проверить уровень масла» -->
+    <string name="notifications_oil_check">Проверить уровень масла</string>
+    <string name="oil_check_due_soon">Скоро пора проверить уровень</string>
+    <string name="oil_check_overdue">Проверка просрочена</string>
+    <string name="calendar_event_oil_title">%1$s: проверка уровня масла</string>
+</resources>

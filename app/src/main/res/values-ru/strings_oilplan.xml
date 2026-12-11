@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки карточки «Пора менять масло» в разделе «План»; держать в sync с values. -->
+<resources>
+    <!-- У карточки ровно два действия: «Скрыть» (тихо до смены окна срока) и
+         «Отложить до…» (тихо до выбранного дня включительно, вернётся
+         на следующий день). -->
+    <string name="oil_plan_proposal_title">Пора менять масло</string>
+    <string name="oil_plan_proposal_due_date">Срок до %1$s</string>
+    <string name="oil_plan_proposal_due_km">К пробегу %1$s км</string>
+    <string name="oil_plan_proposal_due_both">До %1$s или %2$s км</string>
+    <string name="oil_plan_proposal_hide">Скрыть</string>
+    <string name="oil_plan_proposal_snooze">Отложить до…</string>
+    <string name="oil_plan_snooze_dialog_title">Отложить замену масла</string>
+    <string name="oil_plan_snooze_dialog_text">Карточка не появится до выбранной даты и вернётся на следующий день после неё.</string>
+</resources>

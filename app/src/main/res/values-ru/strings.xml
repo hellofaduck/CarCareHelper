@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CarCareHelper</string>
+
+    <!-- Bottom navigation tabs (Settings lives in strings_profile.xml) -->
+    <string name="tab_timeline">Таймлайн</string>
+    <string name="tab_parts">Запчасти</string>
+    <string name="tab_plan">План</string>
+
+    <!-- Диалог добавления автомобиля + форма профиля: название необязательное
+         (без него автомобиль показывается как «марка модель»), марка и модель обязательны. -->
+    <string name="add_vehicle_dialog_title">Новый автомобиль</string>
+    <string name="field_vehicle_name">Название (необязательно)</string>
+    <string name="field_vehicle_make">Марка</string>
+    <string name="field_vehicle_make_empty">Введите марку</string>
+    <string name="field_vehicle_model">Модель</string>
+    <string name="field_vehicle_model_empty">Введите модель</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_add_vehicle">Добавить автомобиль</string>
+
+    <!-- Timeline tab -->
+    <string name="timeline_title">Таймлайн</string>
+    <string name="timeline_empty_title">Пока нет автомобиля</string>
+    <string name="timeline_empty_text">Добавьте автомобиль, чтобы вести историю обслуживания.</string>
+    <string name="timeline_odometer_label">Текущий пробег</string>
+    <string name="timeline_no_odometer">Показаний пока нет</string>
+    <string name="unit_km">%1$s км</string>
+    <string name="cost_rub">%1$s ₽</string>
+    <string name="timeline_no_operations">Записей пока нет</string>
+    <string name="timeline_no_operations_hint">Здесь появятся записи об обслуживании и ремонте.</string>
+    <string name="timeline_hero_title">Пробег</string>
+    <string name="timeline_odometer_change">Обновление пробега</string>
+    <!-- Встроенная плашка, когда поток данных таймлайна упал (iOS; тап скрывает её) -->
+    <string name="timeline_error_text">Часть записей не удалось загрузить. Попробуйте заново открыть вкладку.</string>
+    <string name="timeline_error_dismiss">Скрыть</string>
+    <string name="category_maintenance">Обслуживание</string>
+    <string name="category_repair">Ремонт</string>
+    <string name="category_tuning">Тюнинг</string>
+    <string name="category_tire_service">Шиномонтаж</string>
+    <string name="category_part">Запчасть</string>
+    <string name="category_other">Другое</string>
+
+    <!-- Parts tab (skeleton until workstream F) -->
+    <string name="parts_title">Запчасти</string>
+    <string name="parts_coming_soon_text">Здесь появятся расходники и запчасти.</string>
+
+    <!-- Plan tab (skeleton) -->
+    <string name="plan_title">План</string>
+    <string name="plan_coming_soon_text">Здесь появятся план обслуживания и напоминания.</string>
+
+    <!-- Shared coming-soon placeholder -->
+    <string name="coming_soon_title">Появится в следующем обновлении</string>
+    <string name="section_coming_soon_text">Этот раздел появится в следующем обновлении.</string>
+
+    <!-- Vehicle profile (dialog opened from the top switcher pencil) -->
+    <string name="vehicle_section_documents">Документы</string>
+</resources>

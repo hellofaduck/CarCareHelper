@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppCompat descendant (required by AppCompatActivity) so the per-app
+         locales work; the UI itself is pure Compose. DayNight keeps the
+         system dark mode, and the explicit white windowBackground matches
+         the previous framework-Material theme (no visual change). -->
+    <style name="Theme.CarCareHelper" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

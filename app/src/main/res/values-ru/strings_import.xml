@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings tab: Data card (CSV + MyCar JSON import) -->
+    <string name="import_section_title">Данные</string>
+    <string name="import_action">Импорт данных</string>
+    <string name="import_hint">Загрузите историю из резервной копии MyCar или CSV-экспорта старого CarCare.</string>
+    <string name="import_running">Импорт…</string>
+    <string name="import_choose_title">Выберите источник импорта</string>
+    <string name="import_choose_mycar">Импорт из MyCar JSON</string>
+    <string name="import_choose_csv">Импорт из CSV (старый экспорт)</string>
+    <string name="import_created_vehicle_name">Импортированный автомобиль</string>
+    <string name="import_result_title">Импорт завершён</string>
+    <string name="import_result_summary">Импортировано: операций %1$d · деталей %2$d · комплектов %3$d · ошибок %4$d</string>
+    <string name="import_mycar_result_summary">Импортировано: машин %1$d · операций %2$d (строк работ/деталей %3$d) · пробега %4$d · деталей %5$d · комплектов шин %6$d · страховок %7$d · плановых работ %8$d · пропущено: заправки %9$d, прочее %10$d · ошибок %11$d</string>
+    <string name="import_mycar_error_line">%1$s: %2$s</string>
+    <string name="import_rerouted_to_json">Выбранный файл оказался резервной копией MyCar JSON — импортирован как JSON.</string>
+    <string name="import_rerouted_to_csv">Выбранный файл оказался CSV-экспортом — импортирован как CSV.</string>
+    <string name="import_errors_show">Показать ошибки (%1$d)</string>
+    <string name="import_errors_hide">Скрыть ошибки</string>
+    <string name="import_error_line">Строка %1$d (%2$s): %3$s</string>
+    <string name="import_errors_more">ещё %1$d</string>
+    <string name="import_read_failed">Не удалось прочитать файл</string>
+    <string name="import_result_ok">ОК</string>
+</resources>

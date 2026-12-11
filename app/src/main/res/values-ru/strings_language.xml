@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки переключателя языка приложения (вкладка «Настройки»); синхронизировать с values/strings_language.xml. -->
+<resources>
+    <!-- Карточка языка (вкладка «Настройки»). Названия языков — эндонимы:
+         читаются одинаково при любой локали приложения. -->
+    <string name="language_section_title">Язык</string>
+    <string name="language_option_system">Как в системе</string>
+    <string name="language_option_russian">Русский</string>
+    <string name="language_option_english">English</string>
+
+    <!-- Показывается после выбора: iOS применит переопределение AppleLanguages
+         только после перезапуска (appcompat на Android пересоздаёт активити сразу). -->
+    <string name="settings_language_restart_hint">Новый язык применится после перезапуска приложения.</string>
+</resources>

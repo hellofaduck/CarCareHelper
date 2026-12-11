@@ -1,0 +1,165 @@
+package com.carcarehelper.app.notifications
+
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.provider.CalendarContract
+import com.carcarehelper.app.core.reminders.Reminder
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.TimeZone
+
+/** Outcome of a calendar insert attempt; drives user feedback and retry-ability. */
+sealed interface CalendarInsertResult {
+    /** Event created. */
+    data object Success : CalendarInsertResult
+
+    /** No visible, syncing, writable calendar to write into. */
+    data object NoWritableCalendar : CalendarInsertResult
+
+    /** The provider rejected the insert (or permission vanished mid-flight). */
+    data object Error : CalendarInsertResult
+}
+
+/**
+ * Writes a reminder into the device Calendar Provider. No account picker for
+ * the MVP: the primary writable calendar is preferred, otherwise the first
+ * visible, syncing, non-deleted calendar is used. Everything is local — no
+ * network access happens through this writer.
+ */
+object CalendarEventWriter {
+    /**
+     * Inserts an event for [reminder]; false when permission or calendar is
+     * missing. [insertEventResult] carries the reason for the failure so
+     * callers can surface it to the user.
+     */
+    fun insertEvent(
+        context: Context,
+        reminder: Reminder,
+    ): Boolean = insertEventResult(context, reminder) == CalendarInsertResult.Success
+
+    /**
+     * Inserts an event and reports why it failed when it did. Callers must
+     * keep the notification alive on every non-success so the action stays
+     * retryable.
+     */
+    fun insertEventResult(
+        context: Context,
+        reminder: Reminder,
+    ): CalendarInsertResult =
+        if (!CalendarPermissions.hasWriteCalendarPermission(context)) {
+            CalendarInsertResult.Error
+        } else {
+            val calendarId = pickCalendar(context.contentResolver)
+            when (calendarId) {
+                null -> CalendarInsertResult.NoWritableCalendar
+                else -> insertGranted(context, reminder, calendarId)
+            }
+        }
+
+    private fun insertGranted(
+        context: Context,
+        reminder: Reminder,
+        calendarId: Long,
+    ): CalendarInsertResult =
+        try {
+            if (
+                context.contentResolver.insert(
+                    CalendarContract.Events.CONTENT_URI,
+                    contentValues(context, reminder, calendarId),
+                ) != null
+            ) {
+                CalendarInsertResult.Success
+            } else {
+                CalendarInsertResult.Error
+            }
+        } catch (_: SecurityException) {
+            // Permission may have been revoked between check and insert — fail closed.
+            CalendarInsertResult.Error
+        } catch (_: RuntimeException) {
+            // The provider can also reject the insert itself (a calendar that
+            // turned out read-only or unsyncable). Fail closed rather than
+            // crash the receiver that runs on the notification's tap.
+            CalendarInsertResult.Error
+        }
+
+    /**
+     * The primary writable calendar when present, else the first visible,
+     * syncing, non-deleted WRITABLE one (read-only calendars such as Holidays
+     * would silently swallow the insert). Null when the device has none (or
+     * the permission was revoked).
+     */
+    internal fun pickCalendar(resolver: ContentResolver): Long? =
+        try {
+            resolver
+                .query(
+                    CalendarContract.Calendars.CONTENT_URI,
+                    arrayOf(
+                        CalendarContract.Calendars._ID,
+                        CalendarContract.Calendars.IS_PRIMARY,
+                        CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+                    ),
+                    SELECTION,
+                    null,
+                    "${CalendarContract.Calendars.IS_PRIMARY} DESC",
+                )?.use(::pickFrom)
+        } catch (_: SecurityException) {
+            null
+        }
+
+    /** The primary writable calendar id in [cursor], else the first writable row's id. */
+    private fun pickFrom(cursor: Cursor): Long? {
+        var firstWritableId: Long? = null
+        while (cursor.moveToNext()) {
+            val id = cursor.getLong(ID_COLUMN)
+            val writable = cursor.getInt(ACCESS_COLUMN) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
+            if (!writable) continue
+            if (firstWritableId == null) firstWritableId = id
+            if (!cursor.isNull(IS_PRIMARY_COLUMN) && cursor.getInt(IS_PRIMARY_COLUMN) == 1) return id
+        }
+        return firstWritableId
+    }
+
+    /**
+     * Date-based reminders become all-day events (UTC midnight to midnight);
+     * purely km-based ones a timed event today 10:00–11:00 local time.
+     */
+    private fun contentValues(
+        context: Context,
+        reminder: Reminder,
+        calendarId: Long,
+    ): ContentValues {
+        val values = ContentValues()
+        values.put(CalendarContract.Events.CALENDAR_ID, calendarId)
+        values.put(CalendarContract.Events.TITLE, ReminderTexts.calendarEventTitle(context, reminder))
+        values.put(CalendarContract.Events.DESCRIPTION, ReminderTexts.text(context, reminder))
+        val dueDay = reminder.dueAtEpochDay
+        if (dueDay != null) {
+            val startMillis = dueDay * MILLIS_PER_DAY
+            values.put(CalendarContract.Events.DTSTART, startMillis)
+            values.put(CalendarContract.Events.DTEND, startMillis + MILLIS_PER_DAY)
+            values.put(CalendarContract.Events.ALL_DAY, 1)
+            values.put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getTimeZone("UTC").id)
+        } else {
+            val zone = ZoneId.systemDefault()
+            val start = LocalDate.now().atTime(DEFAULT_START_TIME).atZone(zone)
+            values.put(CalendarContract.Events.DTSTART, start.toInstant().toEpochMilli())
+            values.put(CalendarContract.Events.DTEND, start.plusHours(1).toInstant().toEpochMilli())
+            values.put(CalendarContract.Events.ALL_DAY, 0)
+            values.put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
+        }
+        return values
+    }
+
+    private const val ID_COLUMN = 0
+    private const val IS_PRIMARY_COLUMN = 1
+    private const val ACCESS_COLUMN = 2
+    private const val MILLIS_PER_DAY = 86_400_000L
+    private val DEFAULT_START_TIME = LocalTime.of(10, 0)
+    private val SELECTION =
+        "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
+            "${CalendarContract.Calendars.SYNC_EVENTS} = 1 AND " +
+            "${CalendarContract.Calendars.DELETED} = 0"
+}

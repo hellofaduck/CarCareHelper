@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Local-only by design: no analytics, no cloud. Automatic updates are
+         OFF by default — the only network use is the opt-in update check
+         (Settings → Update → «Automatic updates from GitHub», or the manual
+         check button), which contacts api.github.com solely to check for and
+         download this app's own updates. -->
+
+    <!-- Notifications for maintenance reminders. Runtime permission on 33+;
+         never auto-requested — the UI asks later, the worker skips silently. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Calendar Provider access for the "add to calendar" notification
+         action. Read is needed to find a writable calendar; no account picker
+         for the MVP. Purely on-device provider access — no network. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
+    <!-- Justification: needed solely to reach api.github.com to learn about
+         new releases of this very app and to download its release APK asset
+         (objects.githubusercontent.com). No analytics, no other endpoints;
+         the network is reachable only after the user opts in (Settings →
+         Update → automatic updates) or taps «Check for updates». -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Justification: user-initiated self-update only. Every install goes
+         through the SYSTEM package installer (UpdateInstaller never installs
+         silently — it opens the installer for the downloaded, checksum-verified
+         APK), and Android shows its own confirm dialogs for the install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application
+        android:name=".CarCareApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:theme="@style/Theme.CarCareHelper">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Handles reminder notification action buttons; driven only by this
+             app's PendingIntents, so it stays private. -->
+        <receiver
+            android:name=".notifications.ReminderActionReceiver"
+            android:exported="false" />
+
+        <!-- Transparent helper: requests READ+WRITE_CALENDAR together with
+             rationale and completes a pending "add to calendar" action. -->
+        <activity
+            android:name=".notifications.ReminderPermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Shares the downloaded APK with the system installer: read-only,
+             not exported, grants only what the install intent carries, and
+             scoped to the cache/updates/ subdirectory (update_file_paths.xml) —
+             never a root pathPrefix. Only used after the user starts a
+             self-update install. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update_files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_file_paths" />
+        </provider>
+    </application>
+
+</manifest>

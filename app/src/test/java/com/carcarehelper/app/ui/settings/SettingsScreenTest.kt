@@ -1,0 +1,129 @@
+package com.carcarehelper.app.ui.settings
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.room.Room
+import com.carcarehelper.app.CarCareApp
+import com.carcarehelper.app.data.db.CarCareDatabase
+import com.carcarehelper.app.data.repository.VehicleParams
+import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.settings.FakeVehicleSelectionStore
+import com.carcarehelper.app.settings.ThemeSetting
+import com.carcarehelper.app.ui.theme.CarCareHelperTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * Compose UI tests for the Settings tab: the three app-level cards render and
+ * picking "Dark" on the full screen updates the app container's real theme
+ * store (same integration pattern as the former AppearanceSectionTest).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SettingsScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var database: CarCareDatabase
+    private lateinit var vehicleRepository: VehicleRepository
+
+    @Before
+    fun setUp() {
+        database =
+            Room
+                .inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), CarCareDatabase::class.java)
+                .allowMainThreadQueries()
+                .build()
+        vehicleRepository = VehicleRepository(database.vehicleDao())
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun settingsTab_showsTheThreeCards() {
+        seedVehicle()
+        setSettingsContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Appearance").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Settings").assertIsDisplayed()
+        composeRule.onNodeWithText("Backup").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Data").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Import data").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun tappingDark_onFullSettingsScreen_updatesContainerStore() {
+        seedVehicle()
+        setSettingsContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Dark").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dark").performScrollTo().performClick()
+
+        val containerStore = (RuntimeEnvironment.getApplication() as CarCareApp).container.themeSettingsStore
+        assertEquals(ThemeSetting.DARK, containerStore.setting.value)
+        composeRule.onNodeWithText("Dark").assertIsSelected()
+    }
+
+    @Test
+    fun togglingOdometerChanges_onFullSettingsScreen_updatesContainerStore() {
+        seedVehicle()
+        setSettingsContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Show odometer changes").fetchSemanticsNodes().isNotEmpty()
+        }
+        // On by default (absent key = true).
+        composeRule.onNodeWithText("Show odometer changes").performScrollTo().assertIsOn()
+        composeRule.onNodeWithText("Show odometer changes").performClick()
+
+        val containerStore = (RuntimeEnvironment.getApplication() as CarCareApp).container.timelineSettingsStore
+        assertEquals(false, containerStore.showOdometerChanges.value)
+        composeRule.onNodeWithText("Show odometer changes").assertIsOff()
+    }
+
+    private fun setSettingsContent() {
+        composeRule.setContent {
+            CarCareHelperTheme {
+                SettingsScreen(
+                    vehicleRepository = vehicleRepository,
+                    selectionStore = FakeVehicleSelectionStore(),
+                )
+            }
+        }
+    }
+
+    private fun seedVehicle(): Long =
+        runBlocking {
+            vehicleRepository.save(
+                VehicleParams(name = "Daily", make = "Toyota", model = "Corolla", createdAtEpochDay = 20_000),
+            )
+        }
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 10_000L
+    }
+}

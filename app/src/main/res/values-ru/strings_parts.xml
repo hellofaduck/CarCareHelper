@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки вкладки «Расходники» (детали + резина) и формы записи.
+      Отдельный файл, чтобы параллельные потоки работы не трогали values/strings.xml. -->
+<resources>
+    <!-- Разделы и состояния вкладки расходников -->
+    <string name="parts_section_parts">Установлено</string>
+    <string name="parts_section_tires">Резина</string>
+    <string name="parts_no_vehicle_text">Добавьте автомобиль на вкладке «Таймлайн», чтобы отслеживать расходники и резину.</string>
+    <string name="parts_list_empty_title">Деталей пока нет</string>
+    <string name="parts_list_empty_text">Добавьте масло, фильтры или колодки с интервалом замены, чтобы видеть их износ.</string>
+    <string name="tires_list_empty_title">Резины пока нет</string>
+    <string name="tires_list_empty_text">Добавьте летний и зимний комплекты, чтобы следить за пробегом и сменой резины.</string>
+    <string name="action_add_part">Добавить деталь</string>
+    <string name="action_add_tire_set">Добавить резину</string>
+    <string name="parts_untracked">Без интервала замены</string>
+    <string name="parts_overdue">Просрочено</string>
+    <string name="parts_due_now">Пора менять</string>
+    <string name="parts_remaining">осталось %1$s</string>
+    <string name="parts_forecast">Прогноз: %1$s</string>
+    <string name="part_status_replaced">Заменена</string>
+    <string name="part_status_removed">Снята</string>
+
+    <!-- Архив деталей и действия над установленной деталью -->
+    <string name="parts_archive_title">Архив (%1$d)</string>
+    <string name="parts_archive_toggle_cd">Развернуть или свернуть архив</string>
+    <string name="part_edit_cd">Изменить деталь</string>
+    <string name="parts_action_reset_wear">Сбросить износ</string>
+    <string name="action_remove_part">Снять</string>
+    <string name="part_remove_title">Снять деталь?</string>
+    <string name="part_remove_text">%1$s будет перенесена в архив вместе с историей износа.</string>
+    <string name="field_removal_date">Дата снятия</string>
+    <string name="field_removal_odometer">Пробег при снятии, км (необязательно)</string>
+    <string name="field_removal_before_install">Дата снятия раньше даты установки</string>
+    <string name="field_removal_below_install">Пробег меньше, чем при установке</string>
+    <string name="part_form_edit_title">Изменить деталь</string>
+    <string name="part_form_replacement_title">Установить деталь на замену?</string>
+    <string name="part_form_replacement_text">Необязательно: снятая деталь уже в архиве. Поля заполнены по её данным.</string>
+    <string name="action_skip">Пропустить</string>
+    <string name="part_history_installed">Установлена %1$s</string>
+    <string name="part_history_removed">Снята %1$s</string>
+    <string name="part_history_ran">Прошла %1$s</string>
+    <string name="part_history_unknown">—</string>
+    <plurals name="parts_days_left">
+        <item quantity="one">~%1$d день</item>
+        <item quantity="few">~%1$d дня</item>
+        <item quantity="many">~%1$d дней</item>
+        <item quantity="other">~%1$d дня</item>
+    </plurals>
+    <!-- Месячная часть остатка: длительность собирает общий форматтер
+          («9 мес.» / «1 г. 3 мес.»), тильда сохраняет отметку «примерно» (30 дней в месяце). -->
+    <string name="parts_months_approx">~%1$s</string>
+
+    <!-- Короткие длительности в месяцах (ui/timeline/TimelineFormatters.formatMonths);
+          сокращения «г.» и «мес.» не меняются по числу, но формы объявлены по правилам. -->
+    <plurals name="duration_months_short">
+        <item quantity="one">%1$d мес.</item>
+        <item quantity="few">%1$d мес.</item>
+        <item quantity="many">%1$d мес.</item>
+        <item quantity="other">%1$d мес.</item>
+    </plurals>
+    <plurals name="duration_years_short">
+        <item quantity="one">%1$d г.</item>
+        <item quantity="few">%1$d г.</item>
+        <item quantity="many">%1$d г.</item>
+        <item quantity="other">%1$d г.</item>
+    </plurals>
+    <plurals name="duration_years_months_short">
+        <item quantity="one">%1$d г. %2$d мес.</item>
+        <item quantity="few">%1$d г. %2$d мес.</item>
+        <item quantity="many">%1$d г. %2$d мес.</item>
+        <item quantity="other">%1$d г. %2$d мес.</item>
+    </plurals>
+
+    <!-- Форма детали -->
+    <string name="part_form_title">Новая деталь</string>
+    <string name="field_part_name">Название</string>
+    <string name="field_part_name_empty">Введите название детали</string>
+    <string name="field_part_tag">Категория (необязательно)</string>
+    <string name="field_interval_km">Интервал, км (необязательно)</string>
+    <string name="field_interval_months">Интервал, мес. (необязательно)</string>
+    <string name="field_interval_positive">Введите положительное число</string>
+    <string name="field_number_invalid">Введите число</string>
+    <string name="field_install_date">Дата установки</string>
+    <string name="field_install_odometer">Пробег при установке, км (необязательно)</string>
+    <string name="field_notes">Заметки (необязательно)</string>
+
+    <!-- Резина -->
+    <string name="tire_status_installed">Установлен</string>
+    <string name="tire_status_awaiting">Ожидает</string>
+    <string name="tire_status_retired">Списан</string>
+    <string name="tire_season_summer">Летняя</string>
+    <string name="tire_season_winter">Зимняя</string>
+    <string name="tire_season_all_season">Всесезонная</string>
+    <string name="tire_mileage">Пробег %1$s</string>
+    <string name="tire_never_installed">Ещё не устанавливался</string>
+    <string name="action_install">Установить</string>
+    <string name="action_retire">Списать</string>
+    <string name="action_confirm">Подтвердить</string>
+    <string name="tire_install_title">Установка резины</string>
+    <string name="tire_install_text">Комплект «%1$s» будет установлен. Судьбу текущего комплекта выберите ниже.</string>
+    <string name="tire_retire_title">Списать резину?</string>
+    <string name="tire_retire_text">Комплект «%1$s» будет списан, установить его снова будет нельзя.</string>
+    <string name="tire_service_title">Смена резины: %1$s</string>
+    <string name="tire_form_title">Новый комплект резины</string>
+    <string name="tire_form_edit_title">Изменить комплект</string>
+    <string name="tire_edit_cd">Изменить комплект</string>
+    <string name="field_tire_brand">Бренд</string>
+    <string name="field_tire_brand_empty">Введите бренд</string>
+    <string name="field_tire_model">Модель (необязательно)</string>
+    <string name="field_tire_size">Размер (необязательно)</string>
+    <string name="field_tire_season">Сезон</string>
+    <string name="field_odometer_km">Пробег, км</string>
+    <string name="tires_retired_title">Списанная резина (%1$d)</string>
+    <string name="tires_retired_toggle_cd">Развернуть или свернуть список списанной резины</string>
+    <string name="tire_retired_at">Списан %1$s</string>
+
+    <!-- Форма записи (таймлайн) -->
+    <string name="operation_form_new_title">Новая запись</string>
+    <string name="operation_form_edit_title">Изменить запись</string>
+    <string name="action_add_operation">Добавить запись</string>
+    <string name="operation_delete_cd">Удалить запись</string>
+    <string name="field_operation_title">Название</string>
+    <string name="field_operation_title_empty">Введите название работы</string>
+    <string name="field_category">Категория</string>
+    <string name="field_date">Дата</string>
+    <string name="field_operation_odometer">Пробег, км (необязательно)</string>
+    <string name="operation_odometer_warning">Меньше последнего показания — проверьте, не опечатка ли это</string>
+
+    <!-- Карточка автомобиля и пробега (таймлайн) -->
+    <string name="timeline_hero_edit_odometer">Обновить пробег</string>
+    <string name="timeline_update_odometer_title">Обновить пробег</string>
+    <string name="field_operation_details">Работы и запчасти (необязательно)</string>
+    <string name="field_parts_cost">Стоимость запчастей, ₽ (необязательно)</string>
+    <string name="field_labor_cost">Стоимость работ, ₽ (необязательно)</string>
+    <string name="field_total_cost">Итого, ₽</string>
+    <string name="total_cost_auto">Рассчитано автоматически</string>
+    <string name="field_place">Место (необязательно)</string>
+    <string name="field_comment">Комментарий (необязательно)</string>
+    <string name="date_field_value_fmt">%1$s: %2$s</string>
+    <string name="operation_edit_cd">Редактировать запись</string>
+
+    <!-- Таблица работ и деталей (форма записи) -->
+    <string name="operation_table_enable">Таблица работ и деталей</string>
+    <string name="operation_table_remove">Убрать таблицу</string>
+    <string name="operation_table_remove_title">Убрать таблицу?</string>
+    <string name="operation_table_remove_text">Строки таблицы будут удалены, их суммы перейдут в поля стоимости запчастей и работ.</string>
+    <string name="operation_table_remove_confirm">Убрать</string>
+    <string name="operation_section_works">Работы</string>
+    <string name="operation_section_parts">Детали</string>
+    <string name="operation_table_add_work">Добавить работу</string>
+    <string name="operation_table_add_part">Добавить деталь</string>
+    <string name="operation_item_cost">Цена, ₽</string>
+    <string name="operation_table_delete_row_cd">Удалить строку</string>
+
+    <!-- Удаление (общее для подтверждений всех сущностей; определено один раз здесь) -->
+    <string name="action_delete">Удалить</string>
+    <string name="delete_confirm_title">Удалить?</string>
+    <string name="delete_confirm_text_operation">Запись будет безвозвратно удалена из таймлайна.</string>
+    <string name="delete_confirm_text_part">Деталь и её история износа будут безвозвратно удалены.</string>
+    <string name="part_delete_cd">Удалить деталь</string>
+    <string name="tire_install_old_set_label">Старый комплект «%1$s» — что с ним сделать?</string>
+    <string name="tire_install_old_store">На склад (переустановка позже)</string>
+    <string name="tire_install_old_retire">Списать окончательно</string>
+</resources>

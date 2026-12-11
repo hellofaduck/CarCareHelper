@@ -1,0 +1,213 @@
+package com.carcarehelper.app.notifications
+
+import android.Manifest
+import android.app.Application
+import android.provider.CalendarContract
+import com.carcarehelper.app.core.reminders.Reminder
+import com.carcarehelper.app.core.wear.WearThreshold
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class CalendarEventWriterTest {
+    private lateinit var appContext: Application
+    private lateinit var provider: FakeCalendarProvider
+
+    @Before
+    fun setUp() {
+        appContext = RuntimeEnvironment.getApplication()
+        provider = FakeCalendarProvider()
+        provider.register()
+    }
+
+    @Test
+    fun dateBasedReminderBecomesAllDayEventOnPrimaryCalendar() {
+        grantCalendarPermissions()
+        provider.calendarsCursor = primaryAndSecondaryCalendars()
+        val dueDay = LocalDate.now().toEpochDay() + 10
+        val reminder =
+            Reminder(
+                key = "insurance:1:14",
+                name = "OSAGO",
+                threshold = null,
+                level = "14",
+                dueAtEpochDay = dueDay,
+                dueAtKm = null,
+            )
+
+        assertTrue(CalendarEventWriter.insertEvent(appContext, reminder))
+
+        val values = provider.insertedValues.single()
+        // Primary calendar (id 2) wins over the first listed (id 1).
+        assertEquals(2L, values.getAsLong(CalendarContract.Events.CALENDAR_ID))
+        assertEquals("OSAGO: expiry", values.getAsString(CalendarContract.Events.TITLE))
+        assertEquals(1, values.getAsInteger(CalendarContract.Events.ALL_DAY))
+        assertEquals(dueDay * MILLIS_PER_DAY, values.getAsLong(CalendarContract.Events.DTSTART))
+        assertEquals(
+            (dueDay + 1) * MILLIS_PER_DAY,
+            values.getAsLong(CalendarContract.Events.DTEND),
+        )
+        assertEquals("UTC", values.getAsString(CalendarContract.Events.EVENT_TIMEZONE))
+    }
+
+    @Test
+    fun kmBasedReminderBecomesTimedEventAtTenLocal() {
+        grantCalendarPermissions()
+        provider.calendarsCursor = singleCalendarCursor()
+        val reminder =
+            Reminder(
+                key = "part:1:APPROACHING",
+                name = "Engine oil",
+                threshold = WearThreshold.APPROACHING,
+                level = null,
+                dueAtEpochDay = null,
+                dueAtKm = 110_000,
+            )
+
+        assertTrue(CalendarEventWriter.insertEvent(appContext, reminder))
+
+        val values = provider.insertedValues.single()
+        assertEquals(5L, values.getAsLong(CalendarContract.Events.CALENDAR_ID))
+        assertEquals("Engine oil: replacement", values.getAsString(CalendarContract.Events.TITLE))
+        assertEquals(0, values.getAsInteger(CalendarContract.Events.ALL_DAY))
+        val zone = ZoneId.systemDefault()
+        val expectedStart =
+            LocalDate
+                .now()
+                .atStartOfDay(zone)
+                .plusHours(10)
+                .toInstant()
+                .toEpochMilli()
+        assertEquals(expectedStart, values.getAsLong(CalendarContract.Events.DTSTART))
+        assertEquals(expectedStart + MILLIS_PER_HOUR, values.getAsLong(CalendarContract.Events.DTEND))
+        assertEquals(zone.id, values.getAsString(CalendarContract.Events.EVENT_TIMEZONE))
+    }
+
+    @Test
+    fun noWritableCalendarInsertsNothing() {
+        grantCalendarPermissions()
+        provider.calendarsCursor = null
+        val reminder = reminderWithDueDay(LocalDate.now().toEpochDay() + 10)
+
+        assertFalse(CalendarEventWriter.insertEvent(appContext, reminder))
+        assertTrue(provider.insertedValues.isEmpty())
+    }
+
+    @Test
+    fun emptyCalendarProviderReportsNoWritableCalendar() {
+        grantCalendarPermissions()
+        provider.calendarsCursor = null
+
+        val result =
+            CalendarEventWriter.insertEventResult(
+                appContext,
+                reminderWithDueDay(LocalDate.now().toEpochDay() + 10),
+            )
+
+        assertEquals(CalendarInsertResult.NoWritableCalendar, result)
+    }
+
+    @Test
+    fun providerRejectingInsertReportsError() {
+        grantCalendarPermissions()
+        provider.calendarsCursor = singleCalendarCursor()
+        provider.insertException = RuntimeException("provider rejected the insert")
+
+        val result =
+            CalendarEventWriter.insertEventResult(
+                appContext,
+                reminderWithDueDay(LocalDate.now().toEpochDay() + 10),
+            )
+
+        assertEquals(CalendarInsertResult.Error, result)
+        assertTrue(provider.insertedValues.isEmpty())
+    }
+
+    @Test
+    fun successfulInsertReportsSuccess() {
+        grantCalendarPermissions()
+        provider.calendarsCursor = singleCalendarCursor()
+
+        val result =
+            CalendarEventWriter.insertEventResult(
+                appContext,
+                reminderWithDueDay(LocalDate.now().toEpochDay() + 10),
+            )
+
+        assertEquals(CalendarInsertResult.Success, result)
+        assertEquals(1, provider.insertedValues.size)
+    }
+
+    @Test
+    fun withoutWritePermissionInsertIsSkipped() {
+        // Robolectric grants manifest permissions by default — deny explicitly.
+        shadowOf(appContext).denyPermissions(Manifest.permission.WRITE_CALENDAR)
+        provider.calendarsCursor = singleCalendarCursor()
+        val reminder = reminderWithDueDay(LocalDate.now().toEpochDay() + 10)
+
+        assertFalse(CalendarEventWriter.insertEvent(appContext, reminder))
+        assertTrue(provider.insertedValues.isEmpty())
+    }
+
+    @Test
+    fun withoutReadPermissionInsertIsSkipped() {
+        // The pick-calendar query needs READ_CALENDAR: with write alone it
+        // used to throw SecurityException and surface a misleading
+        // "no writable calendar" toast instead of an honest error.
+        shadowOf(appContext).denyPermissions(Manifest.permission.READ_CALENDAR)
+        provider.calendarsCursor = singleCalendarCursor()
+        val reminder = reminderWithDueDay(LocalDate.now().toEpochDay() + 10)
+
+        assertEquals(CalendarInsertResult.Error, CalendarEventWriter.insertEventResult(appContext, reminder))
+        assertTrue(provider.insertedValues.isEmpty())
+    }
+
+    @Test
+    fun pickCalendarPrefersPrimaryOverFirst() {
+        provider.calendarsCursor = primaryAndSecondaryCalendars()
+        val picked = CalendarEventWriter.pickCalendar(appContext.contentResolver)
+        assertEquals(2L, picked)
+    }
+
+    @Test
+    fun pickCalendarSkipsReadOnlyPrimary_forFirstWritableCalendar() {
+        provider.calendarsCursor = readOnlyPrimaryWithWritableSecondary()
+
+        val picked = CalendarEventWriter.pickCalendar(appContext.contentResolver)
+
+        assertEquals(9L, picked)
+    }
+
+    private fun grantCalendarPermissions() {
+        shadowOf(appContext).grantPermissions(
+            Manifest.permission.READ_CALENDAR,
+            Manifest.permission.WRITE_CALENDAR,
+        )
+    }
+
+    private fun reminderWithDueDay(dueDay: Long) =
+        Reminder(
+            key = "insurance:1:14",
+            name = "OSAGO",
+            threshold = null,
+            level = "14",
+            dueAtEpochDay = dueDay,
+            dueAtKm = null,
+        )
+
+    private companion object {
+        const val MILLIS_PER_DAY = 86_400_000L
+        const val MILLIS_PER_HOUR = 3_600_000L
+    }
+}

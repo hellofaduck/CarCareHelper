@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the Services tab (workshop presets + their work history) and
+      the maps-url field of the shared preset form. Kept in a separate file so
+      parallel workstreams never edit values/strings.xml or strings_plan.xml. -->
+<resources>
+    <!-- Bottom navigation tab + screen title -->
+    <string name="tab_services">Services</string>
+    <string name="services_title">Services</string>
+
+    <!-- Services list -->
+    <string name="services_empty_title">No services yet</string>
+    <string name="services_empty_text">Add the workshops you use to see their contacts and the works they did on your cars.</string>
+    <string name="action_add_service">Add service</string>
+    <string name="services_edit_cd">Edit service</string>
+    <string name="services_open_in_maps">Open in Yandex.Maps</string>
+    <string name="services_no_maps_app">No maps app found</string>
+
+    <!-- Preset form: the maps link field (shared with the Plan tab preset editor) -->
+    <string name="services_field_maps_url">Maps link (optional)</string>
+
+    <!-- Per-service work history -->
+    <string name="services_history_title">Works at %1$s</string>
+    <string name="services_history_back_cd">Back to the services list</string>
+    <string name="services_history_empty_title">No works here yet</string>
+    <string name="services_history_empty_text">Records from the timeline whose place matches this service will appear here.</string>
+</resources>

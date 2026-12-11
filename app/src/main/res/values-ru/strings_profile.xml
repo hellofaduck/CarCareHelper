@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки переключателя автомобилей, диалога профиля и вкладки «Настройки»;
+     держать в синхроне с values. -->
+<resources>
+    <!-- Вкладка «Настройки» в нижней навигации (шестерёнка) -->
+    <string name="tab_settings">Настройки</string>
+
+    <!-- Вкладка «Настройки» -->
+    <string name="settings_title">Настройки</string>
+
+    <!-- Общий переключатель автомобилей (верхняя панель) -->
+    <string name="switcher_no_vehicle">Нет автомобиля</string>
+    <string name="switcher_open_cd">Выбрать автомобиль</string>
+    <string name="switcher_add_vehicle">+ Добавить автомобиль</string>
+    <string name="switcher_open_stats_cd">Открыть статистику</string>
+    <string name="vehicle_stats_screen_title">Статистика</string>
+    <string name="action_close">Закрыть</string>
+    <string name="switcher_edit_profile_cd">Изменить профиль автомобиля</string>
+
+    <!-- Диалог профиля (карандаш в переключателе) -->
+    <string name="profile_screen_title">Профиль автомобиля</string>
+    <string name="vehicle_delete_action">Удалить автомобиль</string>
+    <string name="vehicle_delete_confirm_text">«%1$s» будет удалён безвозвратно вместе со всей историей — %2$d записями, расходниками, резиной, страховками, планами и документами.</string>
+    <string name="profile_sts_front">СТС — лицевая сторона</string>
+    <string name="profile_sts_back">СТС — оборотная сторона</string>
+    <string name="profile_sts_attach">Прикрепить</string>
+    <string name="profile_sts_replace">Заменить</string>
+    <string name="profile_sts_other">Прочие файлы</string>
+</resources>

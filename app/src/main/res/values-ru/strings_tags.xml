@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Каноничные русские названия известных тэгов запчастей. Словарь
+      PartTagLocalizer сопоставляет их (без учёта регистра и пробелов по краям)
+      с ключами resources; в RU-интерфейсе отображается тот же текст, что и
+      хранится, — поведение не меняется. -->
+<resources>
+    <string name="part_tag_filter">Фильтр</string>
+    <string name="part_tag_air_filter">Воздушный фильтр</string>
+    <string name="part_tag_oil_filter">Масляный фильтр</string>
+    <string name="part_tag_fuel_filter">Топливный фильтр</string>
+    <string name="part_tag_cabin_filter">Салонный фильтр</string>
+    <string name="part_tag_brake_system">Тормозная система</string>
+    <string name="part_tag_brake_discs">Тормозные диски</string>
+    <string name="part_tag_brake_pads">Тормозные колодки</string>
+    <string name="part_tag_spark_plugs">Свечи</string>
+    <string name="part_tag_oil">Масло</string>
+    <string name="part_tag_antifreeze">Антифриз</string>
+    <string name="part_tag_brake_fluid">Тормозная жидкость</string>
+    <string name="part_tag_washer_fluid">Жидкость омывателя</string>
+    <string name="part_tag_battery">Аккумулятор</string>
+    <string name="part_tag_belt">Ремень</string>
+    <string name="part_tag_timing_belt">Ремень ГРМ</string>
+    <string name="part_tag_tires">Шины</string>
+    <string name="part_tag_wipers">Дворники</string>
+    <string name="part_tag_shock_absorbers">Амортизаторы</string>
+    <string name="part_tag_clutch">Сцепление</string>
+    <string name="part_tag_bulbs">Лампы</string>
+    <!-- Значения, реально встречающиеся в импорте: `type` из MyCar и колонка
+         `Категория` легаси-CSV. -->
+    <string name="part_tag_engine">Двигатель</string>
+    <string name="part_tag_transmission">Трансмиссия</string>
+    <string name="part_tag_spare_part">Запчасть</string>
+</resources>

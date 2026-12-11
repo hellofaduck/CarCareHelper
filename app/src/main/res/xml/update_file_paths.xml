@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider roots for the self-updater: ONLY the cache/updates/
+     subdirectory where verified release APKs are downloaded. Scoped path on
+     purpose — never a wildcard pathPrefix="/". -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

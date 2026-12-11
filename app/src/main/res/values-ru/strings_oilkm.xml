@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки интервала по пробегу (км) для напоминания о проверке масла,
+     редактируется рядом с интервалом в днях в секции масла профиля;
+     держать в синхроне с values. -->
+<resources>
+    <string name="oilkm_interval_label">Интервал, км</string>
+    <string name="oilkm_interval_hint">Необязательно · сохраняется автоматически</string>
+    <string name="oilkm_invalid">Введите целое число больше 0</string>
+</resources>

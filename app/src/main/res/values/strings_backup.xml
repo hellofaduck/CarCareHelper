@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the Drive backup workstream only; keep in sync with values-ru. -->
+<resources>
+    <!-- Backup card (Settings tab) -->
+    <string name="backup_section_title">Backup</string>
+    <string name="backup_hint_not_configured">Back up your data to a folder in Google Drive (or any other file provider). Only the latest backup is kept.</string>
+    <string name="backup_status_configured">Folder connected. A fresh backup is created automatically at most once a day when the app starts.</string>
+    <string name="backup_last_run">Last backup: %1$s</string>
+    <string name="backup_last_never">No backup yet</string>
+    <string name="backup_action_choose_folder">Choose folder</string>
+    <string name="backup_action_change_folder">Change folder</string>
+    <string name="backup_action_backup_now">Back up now</string>
+    <string name="backup_action_disable">Disable</string>
+    <string name="backup_running">Backing up…</string>
+
+    <!-- Backup outcomes (snackbars) -->
+    <string name="backup_result_folder_saved">Backup folder saved</string>
+    <string name="backup_result_disabled">Automatic backup disabled</string>
+    <string name="backup_result_success">Backup created: %1$s</string>
+    <string name="backup_result_no_folder">Choose a backup folder first</string>
+    <string name="backup_result_failed">Backup failed: %1$s</string>
+
+    <!-- Restore from backup (Backup card, Settings tab) -->
+    <string name="backup_restore_action">Restore from backup</string>
+    <string name="backup_restore_running">Restoring…</string>
+    <string name="backup_restore_dialog_title">Restore backup</string>
+    <string name="backup_restore_dialog_from">Backup from %1$s</string>
+    <string name="backup_restore_dialog_warning">Restoring replaces ALL current data.</string>
+    <string name="backup_restore_dialog_vehicles">Vehicles in the backup: %1$d</string>
+    <string name="backup_restore_dialog_replace">Replace</string>
+    <string name="backup_restore_result_invalid">This file is not a valid CarCareHelper backup</string>
+    <string name="backup_restore_result_failed">Restore failed: %1$s</string>
+    <string name="backup_restore_result_success">Data restored.</string>
+    <string name="backup_restore_restarting">Data restored. Restarting…</string>
+    <string name="backup_restore_reopen_manually">Data restored — open the app again</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the oil reminder's optional mileage (km) interval, edited
+     next to the days interval in the profile's oil section; keep in sync
+     with values-ru. -->
+<resources>
+    <string name="oilkm_interval_label">Interval, km</string>
+    <string name="oilkm_interval_hint">Optional · saved automatically</string>
+    <string name="oilkm_invalid">Enter a whole number greater than 0</string>
+</resources>

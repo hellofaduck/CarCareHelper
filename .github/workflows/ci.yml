@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Reusable pipeline: .github/workflows/release.yml calls this so a release
+  # gates on exactly the same green build/test/lint/scans as CI.
+  workflow_call:
+
+# GitHub runners are amd64 — same Dockerfile, native there (Rosetta is only a
+# local fallback on Apple Silicon).
+env:
+  BUILDER_ARCH: amd64
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gitleaks scans full git history
+          fetch-depth: 0
+
+      - name: Build builder image
+        run: docker compose build
+
+      - name: Build app (assembleDebug)
+        run: docker compose run --rm build
+
+      - name: Test (unit + Robolectric + Compose)
+        run: docker compose run --rm test
+
+      - name: Lint (ktlint + detekt + Android Lint)
+        run: docker compose run --rm lint
+
+      - name: Scan secrets (gitleaks)
+        run: docker compose run --rm scan-secrets
+
+      - name: Scan dependencies (osv-scanner)
+        run: docker compose run --rm scan-deps
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

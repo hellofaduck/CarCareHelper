@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the in-app language switcher (Settings tab); keep in sync with values-ru. -->
+<resources>
+    <!-- Language card (Settings tab). Language options are endonyms on
+         purpose — they must read the same in every app locale. -->
+    <string name="language_section_title">Language</string>
+    <string name="language_option_system">System</string>
+    <string name="language_option_russian">Русский</string>
+    <string name="language_option_english">English</string>
+
+    <!-- Shown after a pick: iOS applies the AppleLanguages override on the
+         next launch only (appcompat recreates activities live on Android). -->
+    <string name="settings_language_restart_hint">The new language applies after the app restarts.</string>
+</resources>

@@ -1,0 +1,84 @@
+# Single source of truth for dependency versions.
+# Keep in sync with docker/Dockerfile (SDK/JDK) — see CONTRIBUTING.md.
+
+# Keep in sync with docker/Dockerfile (JDK 21, platform android-37.0, build-tools 36.0.0)
+[versions]
+agp = "9.5.0"
+kotlin = "2.4.21" # pins AGP's built-in Kotlin (see root build.gradle.kts buildscript)
+ksp = "2.3.12" # 2.3.13 has a known regression (google/ksp#3286)
+ktlintPlugin = "14.2.0"
+detekt = "1.23.8"
+detektComposeRules = "0.6.8" # latest available on Maven Central (verified)
+cyclonedx = "3.5.1"
+composeBom = "2026.09.00"
+nav3 = "1.2.0" # stable line per the navigation-3 skill migration guide
+activityCompose = "1.13.0"
+appcompat = "1.7.1" # latest stable of the 1.7.x line (verified on Google Maven); per-app locales via AppCompatDelegate
+coreKtx = "1.19.1"
+lifecycle = "2.11.0"
+room = "2.8.5"
+sqliteBundled = "2.7.1" # latest stable androidx.sqlite:sqlite-bundled (verified on Google Maven)
+work = "2.12.0"
+coroutines = "1.11.0"
+datetime = "0.8.0"
+serialization = "1.13.0" # JSON tree navigation (MyCar import parser) — no @Serializable codegen
+junit = "4.13.2"
+robolectric = "4.18-beta-1" # first line with linux-arm64 native runtime (4.17 fails Compose tests on arm64)
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+
+# Navigation 3 for the app shell — artifacts from the navigation-3 skill migration guide.
+androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "nav3" }
+androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "nav3" }
+
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+# Version managed by the Compose BOM (material3 no longer ships icons transitively).
+compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
+compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+# iOS-only SQLite driver (docs/ios-port.md §4): Room on iOS runs on the bundled
+# engine so carcare.db stays binary-compatible with Android backups; Android
+# keeps its framework-SQLite driver, so this is referenced only from iosMain.
+sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqliteBundled" }
+work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }
+
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "datetime" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+# Multiplatform test framework for :shared commonTest; resolves to the
+# platform artifact (kotlin-test-junit etc.) per target automatically.
+kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+
+detekt-compose-rules = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "detektComposeRules" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# KMP android target under AGP 9 (built-in Kotlin): com.android.library is NOT
+# compatible with org.jetbrains.kotlin.multiplatform there — this plugin replaces it.
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+# Room schema export + per-compilation KSP args (Room-KMP, docs/ios-port.md phase 2).
+androidx-room = { id = "androidx.room", version.ref = "room" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }

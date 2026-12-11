@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plan tab: reminders section -->
+    <string name="plan_section_reminders">Напоминания</string>
+    <string name="plan_reminders_empty_title">Всё под контролем</string>
+    <string name="plan_reminders_empty_text">Нет приближающихся замен и истекающих полисов.</string>
+    <string name="plan_wear_soon">Скоро</string>
+    <string name="plan_wear_critical">Критично</string>
+    <string name="plan_wear_overdue">Просрочено</string>
+    <string name="plan_due_on_date">к %1$s</string>
+    <string name="plan_due_at_km">на %1$s км</string>
+    <string name="plan_days_left">Осталось дней: %1$d</string>
+    <!-- Решения по напоминаниям: убрать / отложить / вернуть -->
+    <string name="plan_action_snooze">Отложить…</string>
+    <string name="plan_action_snooze_confirm">Отложить</string>
+    <string name="plan_action_dismiss">Убрать</string>
+    <string name="plan_snooze_title">Отложить до…</string>
+    <string name="plan_snooze_text">Напоминание «%1$s» не появится до выбранной даты.</string>
+    <string name="plan_hidden_title">Скрытые напоминания (%1$d)</string>
+    <string name="plan_hidden_toggle_cd">Развернуть или свернуть скрытые напоминания</string>
+    <string name="plan_hidden_hint">Скрытое напоминание вернётся само, когда деталь установят заново или продлят полис.</string>
+    <string name="plan_action_restore">Вернуть</string>
+    <string name="plan_edit_cd">Изменить план</string>
+    <string name="plan_form_edit_title">Изменить план</string>
+
+    <!-- Plan tab: maintenance plans section -->
+    <string name="plan_section_plans">Планы ТО</string>
+    <string name="plan_add_plan">+ План</string>
+    <string name="plan_no_plans">Планов пока нет</string>
+    <string name="plan_no_plans_hint">Добавьте план с датой или пробегом.</string>
+    <string name="plan_action_done">Готово</string>
+    <string name="plan_done_title">План выполнен</string>
+    <string name="plan_done_text">Перепланировать «%1$s» на тот же срок или просто убрать из планов?</string>
+    <string name="plan_done_replan">Перепланировать</string>
+    <string name="plan_done_delete">Удалить</string>
+    <string name="plan_action_to_calendar">В календарь</string>
+    <string name="plan_no_calendar_app">Календарь не найден</string>
+    <string name="plan_cancelled_title">Отменённые планы (%1$d)</string>
+    <string name="plan_delete_cd">Удалить план</string>
+    <string name="plan_form_title">План ТО</string>
+    <string name="plan_field_title">Название</string>
+    <string name="plan_field_title_empty">Введите название плана</string>
+    <string name="plan_field_due_date">Дата (ГГГГ-ММ-ДД)</string>
+    <string name="plan_field_date_invalid">Некорректная дата</string>
+    <string name="plan_field_due_km">Пробег, км</string>
+    <string name="plan_field_number_invalid">Введите число</string>
+    <string name="plan_field_notes">Заметки</string>
+    <string name="plan_field_preset">Пресет</string>
+    <string name="plan_preset_none">Без пресета</string>
+    <string name="plan_preset_add_new">Новый пресет…</string>
+    <string name="plan_preset_edit">Редактировать пресет</string>
+    <string name="plan_preset_dialog_title">Пресет сервиса</string>
+    <string name="plan_preset_field_name">Название</string>
+    <string name="plan_preset_field_name_empty">Введите название сервиса</string>
+    <string name="plan_preset_field_contact">Контакт</string>
+    <string name="plan_preset_field_address">Адрес</string>
+    <string name="plan_preset_field_typical_work">Типовые работы</string>
+
+    <!-- Plan tab: insurance section -->
+    <string name="plan_section_insurances">Страховки</string>
+    <string name="plan_add_insurance">Добавить страховку</string>
+    <string name="plan_no_insurances">Полисов пока нет</string>
+    <string name="plan_no_insurances_hint">Добавьте полис, чтобы следить за сроком действия.</string>
+    <string name="insurance_type_osago">ОСАГО</string>
+    <string name="insurance_type_kasko">КАСКО</string>
+    <string name="insurance_type_custom">Другое</string>
+    <string name="insurance_form_title_new">Новый полис</string>
+    <string name="insurance_form_title_edit">Полис</string>
+    <string name="insurance_field_type">Тип</string>
+    <string name="insurance_field_custom_label">Название</string>
+    <string name="insurance_field_custom_label_empty">Введите название страховки</string>
+    <string name="insurance_field_insurer">Страховая компания</string>
+    <string name="insurance_field_policy_number">Номер полиса</string>
+    <string name="insurance_field_start_date">Дата начала (ГГГГ-ММ-ДД)</string>
+    <string name="insurance_field_end_date">Дата окончания (ГГГГ-ММ-ДД)</string>
+    <string name="insurance_field_end_date_empty">Введите дату окончания</string>
+    <string name="insurance_field_dates_invalid">Начало не позже окончания</string>
+    <string name="insurance_field_cost">Стоимость ₽</string>
+    <string name="insurance_valid_until">до %1$s</string>
+    <string name="insurance_documents">Документы</string>
+    <string name="insurance_attach_photo">Прикрепить фото</string>
+    <string name="insurance_attach_pdf">Прикрепить PDF</string>
+    <string name="insurance_save_first">Сохраните полис, чтобы прикрепить документы</string>
+
+    <!-- Подтверждения удаления (action_delete / delete_confirm_title — в strings_parts.xml) -->
+    <string name="delete_confirm_text_plan">План будет безвозвратно удалён.</string>
+    <string name="delete_confirm_text_insurance">Полис будет безвозвратно удалён вместе с прикреплёнными документами.</string>
+    <string name="delete_confirm_text_preset">Пресет будет удалён. Созданные из него планы сохранят свои названия.</string>
+
+    <!-- Shared by plan and vehicle attachments -->
+    <string name="attachment_save_failed">Не удалось сохранить файл</string>
+    <string name="plan_need_vehicle">Сначала добавьте автомобиль</string>
+
+    <!-- Vehicle profile dialog -->
+    <string name="vehicle_action_edit">Редактировать</string>
+    <string name="vehicle_field_year">Год</string>
+    <string name="vehicle_field_year_invalid">Введите год</string>
+    <string name="vehicle_field_vin">VIN</string>
+    <string name="vehicle_field_sts">Номер СТС</string>
+    <string name="vehicle_stats_total">Всего расходов</string>
+    <string name="vehicle_stats_by_year">По годам</string>
+    <string name="vehicle_stats_top_categories">Топ категорий</string>
+    <string name="vehicle_stats_top_places">Топ мест</string>
+    <string name="vehicle_stats_mileage_logged">Пробег по записям</string>
+    <string name="vehicle_stats_empty">Записей о расходах пока нет</string>
+</resources>

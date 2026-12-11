@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the in-app settings (theme switcher); keep in sync with values-ru. -->
+<resources>
+    <!-- Appearance card (Settings tab) -->
+    <string name="appearance_section_title">Appearance</string>
+    <string name="theme_option_system">System</string>
+    <string name="theme_option_light">Light</string>
+    <string name="theme_option_dark">Dark</string>
+
+    <!-- Timeline card (Settings tab); the card title reuses timeline_title -->
+    <string name="settings_show_odometer_changes">Show odometer changes</string>
+</resources>

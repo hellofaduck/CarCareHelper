@@ -1,0 +1,278 @@
+package com.carcarehelper.app.data.db
+
+import androidx.room.ConstructedBy
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import com.carcarehelper.app.data.db.dao.AttachmentDao
+import com.carcarehelper.app.data.db.dao.InsuranceDao
+import com.carcarehelper.app.data.db.dao.MaintenanceDao
+import com.carcarehelper.app.data.db.dao.OdometerDao
+import com.carcarehelper.app.data.db.dao.OilCheckDao
+import com.carcarehelper.app.data.db.dao.OilReminderDao
+import com.carcarehelper.app.data.db.dao.OperationDao
+import com.carcarehelper.app.data.db.dao.PartDao
+import com.carcarehelper.app.data.db.dao.PlannedMaintenanceDao
+import com.carcarehelper.app.data.db.dao.ServicePresetDao
+import com.carcarehelper.app.data.db.dao.TireSetDao
+import com.carcarehelper.app.data.db.dao.TireSetEventDao
+import com.carcarehelper.app.data.db.dao.VehicleDao
+import com.carcarehelper.app.data.db.entity.AttachmentEntity
+import com.carcarehelper.app.data.db.entity.InsuranceEntity
+import com.carcarehelper.app.data.db.entity.OdometerEntryEntity
+import com.carcarehelper.app.data.db.entity.OilCheckEntity
+import com.carcarehelper.app.data.db.entity.OilReminderEntity
+import com.carcarehelper.app.data.db.entity.OperationEntity
+import com.carcarehelper.app.data.db.entity.OperationItemEntity
+import com.carcarehelper.app.data.db.entity.PartEntity
+import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
+import com.carcarehelper.app.data.db.entity.ServicePresetEntity
+import com.carcarehelper.app.data.db.entity.TireSetEntity
+import com.carcarehelper.app.data.db.entity.TireSetEventEntity
+import com.carcarehelper.app.data.db.entity.VehicleEntity
+
+/**
+ * Room database for the app, version 8.
+ *
+ * Enum columns (categories, statuses, seasons) rely on Room's built-in
+ * enum-to-name conversion: values are stored as TEXT with the enum constant
+ * name, so no TypeConverters are registered here. Schemas are exported to
+ * shared/schemas via the androidx.room Gradle plugin (schemaDirectory) in
+ * shared/build.gradle.kts.
+ */
+@Database(
+    entities = [
+        VehicleEntity::class,
+        OdometerEntryEntity::class,
+        OperationEntity::class,
+        OperationItemEntity::class,
+        PartEntity::class,
+        TireSetEntity::class,
+        TireSetEventEntity::class,
+        InsuranceEntity::class,
+        ServicePresetEntity::class,
+        PlannedMaintenanceEntity::class,
+        AttachmentEntity::class,
+        OilCheckEntity::class,
+        OilReminderEntity::class,
+    ],
+    version = 8,
+    exportSchema = true,
+)
+@ConstructedBy(CarCareDatabaseConstructor::class)
+abstract class CarCareDatabase : RoomDatabase() {
+    abstract fun vehicleDao(): VehicleDao
+
+    abstract fun odometerDao(): OdometerDao
+
+    abstract fun operationDao(): OperationDao
+
+    abstract fun partDao(): PartDao
+
+    abstract fun tireSetDao(): TireSetDao
+
+    abstract fun tireSetEventDao(): TireSetEventDao
+
+    abstract fun insuranceDao(): InsuranceDao
+
+    abstract fun servicePresetDao(): ServicePresetDao
+
+    abstract fun plannedMaintenanceDao(): PlannedMaintenanceDao
+
+    abstract fun attachmentDao(): AttachmentDao
+
+    // These DAOs are vals, not funs: the accessor list was about to blow
+    // detekt's per-class function budget, and Room accepts properties just
+    // as well as parameterless functions.
+    abstract val oilCheckDao: OilCheckDao
+
+    abstract val oilReminderDao: OilReminderDao
+
+    /** The «ТО» write aggregate (operation + items + routine-parts reset). */
+    abstract val maintenanceDao: MaintenanceDao
+
+    companion object {
+        /**
+         * v1 → v2: tire sets learn when they came off the car. Two nullable
+         * columns on `tire_sets` (camelCase, like every Room column here —
+         * see the exported schemas); both default to NULL for existing rows,
+         * which keeps the pre-v2 mileage derivation working as a fallback.
+         */
+        val MIGRATION_1_2: Migration =
+            object : Migration(1, 2) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE `tire_sets` ADD COLUMN `removedEpochDay` INTEGER")
+                    connection.execSQL("ALTER TABLE `tire_sets` ADD COLUMN `removedKm` INTEGER")
+                }
+            }
+
+        /**
+         * v2 → v3: the optional per-operation "works and parts" table. Fresh
+         * CREATE only — no existing table changes, and pre-v3 rows simply have
+         * no item rows (the aggregate cost columns keep working on their own).
+         * Column names are camelCase like every Room column here; the DDL must
+         * match schemas/.../3.json exactly or Room's post-migration validation
+         * throws.
+         */
+        val MIGRATION_2_3: Migration =
+            object : Migration(2, 3) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `operation_items` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`operationId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                            "`cost` INTEGER, `sortOrder` INTEGER NOT NULL, " +
+                            "FOREIGN KEY(`operationId`) REFERENCES `operations`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_operation_items_operationId` " +
+                            "ON `operation_items` (`operationId`)",
+                    )
+                }
+            }
+
+        /**
+         * v3 → v4: tire sets get a history table (`tire_set_events`, one row
+         * per install/removal) and parts learn when they came off the car.
+         * The history is backfilled from each set's row: its install point
+         * becomes one "installed" event, its removal point — when present —
+         * one "removed" event. A set that lived through several seasons in
+         * the old app only ever kept its latest span, so that is all v3 data
+         * can offer; the MyCar import writes the full history on re-import.
+         * Column names are camelCase like every Room column here; the DDL
+         * must match schemas/.../4.json exactly or Room's post-migration
+         * validation throws.
+         */
+        val MIGRATION_3_4: Migration =
+            object : Migration(3, 4) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `tire_set_events` (" +
+                            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tireSetId` INTEGER NOT NULL, " +
+                            "`epochDay` INTEGER NOT NULL, `installed` INTEGER NOT NULL, `km` INTEGER, " +
+                            "FOREIGN KEY(`tireSetId`) REFERENCES `tire_sets`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_tire_set_events_tireSetId` " +
+                            "ON `tire_set_events` (`tireSetId`)",
+                    )
+                    // Installs first, then removals: for one set the install
+                    // event keeps the lower id, so a same-day swap still
+                    // reads install → removal in id order.
+                    connection.execSQL(
+                        "INSERT INTO `tire_set_events` (`tireSetId`, `epochDay`, `installed`, `km`) " +
+                            "SELECT `id`, `installedEpochDay`, 1, `installedKm` FROM `tire_sets` " +
+                            "WHERE `installedEpochDay` IS NOT NULL",
+                    )
+                    connection.execSQL(
+                        "INSERT INTO `tire_set_events` (`tireSetId`, `epochDay`, `installed`, `km`) " +
+                            "SELECT `id`, `removedEpochDay`, 0, `removedKm` FROM `tire_sets` " +
+                            "WHERE `removedEpochDay` IS NOT NULL",
+                    )
+                    connection.execSQL("ALTER TABLE `parts` ADD COLUMN `removedEpochDay` INTEGER")
+                    connection.execSQL("ALTER TABLE `parts` ADD COLUMN `removedKm` INTEGER")
+                }
+            }
+
+        /**
+         * v4 → v5: oil level tracking. Two fresh tables, no existing data
+         * changes: `oil_checks` (one row per recorded «проверить уровень
+         * масла») and `oil_reminder` (the per-vehicle reminder interval; no
+         * row = reminder off, so nothing is backfilled — the reminder starts
+         * counting only from the first check the user records). Column names
+         * are camelCase like every Room column here; the DDL must match
+         * schemas/.../5.json exactly or Room's post-migration
+         * validation throws.
+         */
+        val MIGRATION_4_5: Migration =
+            object : Migration(4, 5) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `oil_checks` (" +
+                            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `vehicleId` INTEGER NOT NULL, " +
+                            "`epochDay` INTEGER NOT NULL, `odometerKm` INTEGER, `levelPercent` INTEGER NOT NULL, " +
+                            "FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_oil_checks_vehicleId` ON `oil_checks` (`vehicleId`)",
+                    )
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `oil_reminder` (" +
+                            "`vehicleId` INTEGER NOT NULL, `intervalDays` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`vehicleId`), " +
+                            "FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                }
+            }
+
+        /**
+         * v5 → v6: the «часть ТО» flag on consumables and the «ТО» event type
+         * on timeline operations. Two boolean columns defaulting to 0 (false)
+         * for every existing row — the flags only describe behavior from this
+         * version on. Column names are camelCase like every Room column
+         * here; the DDL must match schemas/.../6.json exactly or Room's
+         * post-migration validation throws.
+         */
+        val MIGRATION_5_6: Migration =
+            object : Migration(5, 6) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE `parts` ADD COLUMN `isRoutineService` INTEGER NOT NULL DEFAULT 0")
+                    connection.execSQL("ALTER TABLE `operations` ADD COLUMN `isMaintenance` INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
+        /**
+         * v6 → v7: the services directory gains a maps link. One nullable
+         * column — pre-existing presets read NULL. The DDL must match
+         * schemas/.../7.json exactly or Room's post-migration validation
+         * throws.
+         */
+        val MIGRATION_6_7: Migration =
+            object : Migration(6, 7) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE `service_presets` ADD COLUMN `mapsUrl` TEXT")
+                }
+            }
+
+        /**
+         * v7 → v8: the oil reminder learns to count by mileage as well as by
+         * days. One nullable column — pre-existing rows read NULL ("not
+         * tracked by km"), which is exactly how they behaved before: the
+         * reminder counted time only. The DDL must match schemas/.../8.json
+         * exactly or Room's post-migration validation throws.
+         */
+        val MIGRATION_7_8: Migration =
+            object : Migration(7, 8) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE `oil_reminder` ADD COLUMN `intervalKm` INTEGER")
+                }
+            }
+    }
+}
+
+/**
+ * Room-KMP requirement for non-Android targets ([ConstructedBy] on the
+ * @Database class): Room's KSP processor generates the `actual` object that
+ * instantiates CarCareDatabase_Impl there. Android does not use it — :app
+ * builds the database through its own Room.databaseBuilder(...) flow.
+ */
+@Suppress("NO_ACTUAL_FOR_EXPECT")
+expect object CarCareDatabaseConstructor : RoomDatabaseConstructor<CarCareDatabase>
+
+/**
+ * The commonMain Migration override speaks the androidx.sqlite KMP API, whose
+ * [SQLiteConnection] has no `execSQL` — statements are prepared and stepped
+ * to completion instead. This extension keeps every migration body above
+ * byte-identical to what shipped and ran against the Android driver (each
+ * call site passes ONE statement, like the old SupportSQLiteDatabase.execSQL
+ * contract required).
+ */
+private fun SQLiteConnection.execSQL(sql: String) {
+    prepare(sql).use { it.step() }
+}

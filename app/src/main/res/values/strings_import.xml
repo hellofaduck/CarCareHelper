@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings tab: Data card (CSV + MyCar JSON import) -->
+    <string name="import_section_title">Data</string>
+    <string name="import_action">Import data</string>
+    <string name="import_hint">Load history from a MyCar app backup or the old CarCare CSV export.</string>
+    <string name="import_running">Importing…</string>
+    <string name="import_choose_title">Choose import source</string>
+    <string name="import_choose_mycar">Import from MyCar JSON</string>
+    <string name="import_choose_csv">Import from CSV (legacy export)</string>
+    <string name="import_created_vehicle_name">Imported car</string>
+    <string name="import_result_title">Import finished</string>
+    <string name="import_result_summary">Imported: operations %1$d · parts %2$d · tire sets %3$d · errors %4$d</string>
+    <string name="import_mycar_result_summary">Imported: cars %1$d · operations %2$d (item rows %3$d) · odometer entries %4$d · parts %5$d · tire sets %6$d · insurances %7$d · planned items %8$d · skipped: fuel %9$d, other %10$d · errors %11$d</string>
+    <string name="import_mycar_error_line">%1$s: %2$s</string>
+    <string name="import_rerouted_to_json">The picked file looked like a MyCar JSON backup — imported as JSON.</string>
+    <string name="import_rerouted_to_csv">The picked file looked like a CSV export — imported as CSV.</string>
+    <string name="import_errors_show">Show errors (%1$d)</string>
+    <string name="import_errors_hide">Hide errors</string>
+    <string name="import_error_line">Line %1$d (%2$s): %3$s</string>
+    <string name="import_errors_more">and %1$d more</string>
+    <string name="import_read_failed">Could not read the file</string>
+    <string name="import_result_ok">OK</string>
+</resources>

@@ -1,0 +1,28 @@
+name: "Feature request / Предложение"
+description: "Suggest an idea for the app / Предложить идею для приложения"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "The problem it solves / Какую проблему решает"
+      description: |
+        What are you trying to do that the app doesn't support today?
+        Что вы хотите делать, чего приложение пока не умеет?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Proposed solution / Предлагаемое решение"
+      description: "Optional — your idea of how it should work / Необязательно — как это должно работать по-вашему"
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: "Scope check / Проверка рамок проекта"
+      description: |
+        The app is local-only by design: no cloud, no accounts, no analytics.
+        Приложение локальное по замыслу: без облака, аккаунтов и аналитики.
+      options:
+        - label: "The feature keeps all data on the device / Фича хранит все данные на устройстве"
+          required: true
