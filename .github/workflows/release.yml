@@ -25,7 +25,16 @@ env:
   BUILDER_ARCH: amd64
 
 jobs:
+  # Reusing ci.yml keeps ONE definition of the pipeline: a release can only
+  # publish what CI would accept (build, test, lint, gitleaks, osv-scanner).
+  # Reusable workflows are called at JOB level (a step-level `uses:` would be
+  # resolved as a composite action). Trade-off: the builder image is rebuilt
+  # on each job's fresh runner.
+  check:
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,12 +44,6 @@ jobs:
 
       - name: Tag gate (latest tag == app versionName)
         run: scripts/release.sh verify-tag
-
-      # Reusing ci.yml keeps ONE definition of the pipeline: a release can only
-      # publish what CI would accept (build, test, lint, gitleaks, osv-scanner).
-      # Trade-off: the builder image is rebuilt on this job's fresh runner.
-      - name: Full check pipeline (build, test, lint, scans)
-        uses: ./.github/workflows/ci.yml
 
       - name: Restore release signing material from secrets
         env:
