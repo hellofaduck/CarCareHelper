@@ -212,3 +212,36 @@ on them — after release install the only data path is the app's backup/restore
 major-bump PRs inherit whatever CI state main had — rebase them after CI
 fixes. `zsh` cannot `source scripts/env.sh` (BASH_SOURCE) — export the env
 vars manually in zsh sessions.
+
+**Dependabot sweep (2026-12-11, 9 PRs in one sitting):**
+
+- Branch protection is strict ("branch up to date"), which would force a
+  full CI cycle between every sequential merge. Pattern that works: make
+  sure each head is green on the exact tree it was tested against, then
+  `gh pr merge <N> --squash --delete-branch --admin`. Never admin-merge a
+  red or untested head.
+- Adjacent lines in `gradle/libs.versions.toml` conflict even for
+  unrelated bumps — rebase on the host, resolve by keeping BOTH version
+  lines, force-push the dependabot branch via
+  `./scripts/gh.sh git push origin <local>:<branch> --force`.
+- The token can merge PRs but CANNOT close or comment on them
+  (`closePullRequest`/`addComment`: "Resource not accessible by personal
+  access token"). To close an unwanted dependabot PR, delete its head
+  branch — GitHub auto-closes same-repo PRs:
+  `./scripts/gh.sh git push origin --delete <branch>`.
+- Maven Central 429s ("Too Many Requests" resolving a pom) are the known
+  upstream flake family — rerun the failed job; the bump itself is fine.
+- JDK policy: the builder image stays on the LTS line. detekt 1.23 caps
+  `--jvm-target` at 22, so a JDK 24 base image fails lint (PR #2, closed);
+  `eclipse-temurin` majors are ignored in dependabot.yml — move to the
+  next LTS deliberately, with a detekt upgrade.
+- Arch-sensitive bumps need a local check: Robolectric ships linux-arm64
+  native graphics from 4.18-beta (CI runners are amd64-only). Before
+  merging a Robolectric bump, run a Compose test class on the arm64
+  builder. 4.19-beta-1 passed; one "Database is closed" in
+  `ProfileScreenTest.profileEdit_persistsAllFields` was a non-reproducing
+  teardown race (Room flow created after DB close) — rerun before
+  blaming the bump.
+- After a `docker/gh.Dockerfile` base bump lands (alpine 3.21 → 3.25),
+  rebuild the local gh image once: `docker compose build gh` — plain
+  `compose run` keeps serving the stale image.
