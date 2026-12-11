@@ -43,6 +43,10 @@ Strategic scope lives in `docs/product.md`; publishing notes in `docs/PUBLISHING
    into subagent briefs costs more than it returns. If the `flash-developer`
    agent type is unavailable, ask the owner to create it in Settings →
    Subagents before starting development.
+7. **Bugs go to GitHub Issues, never to TODO.md**. Every reported defect becomes
+   an issue (bilingual template: `.github/ISSUE_TEMPLATE/bug_report.yml`);
+   TODO.md holds only planned non-bug work and owner-gated orders. When a bug
+   is fixed, close the issue with the fixing commit hash.
 
 ## Project skills (`.zcode/skills/`)
 
