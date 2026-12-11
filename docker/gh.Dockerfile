@@ -5,7 +5,7 @@
 # amd64 on CI runners — bump version + BOTH checksums together on updates).
 # Auth comes from GH_TOKEN (compose mounts ~/.config/carcarehelper/gh.env as
 # an optional env_file — never committed).
-FROM alpine:3.21
+FROM alpine:3.25
 
 ARG GH_VERSION=2.107.0
 ARG GH_ARM64_SHA256=2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f
