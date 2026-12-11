@@ -2,7 +2,7 @@
 #
 # Native arm64 (Apple Silicon) is the default — AGP >= 9.5 ships linux_arm64
 # build tools. To fall back to x86-64 emulation (Rosetta): BUILDER_ARCH=amd64
-FROM eclipse-temurin:21-jdk
+FROM eclipse-temurin:24-jdk
 
 ARG TARGETARCH
 ARG CMDLINE_TOOLS_BUILD=15859902
