@@ -66,5 +66,11 @@ RUN arch="${TARGETARCH:-arm64}" \
 RUN useradd --create-home builder \
  && mkdir -p /cache/gradle /workspace \
  && chown -R builder:builder /cache
+# /home/builder/.android must exist and be builder-owned IN THE IMAGE: the
+# compose android-home named volume mounts here, and a fresh volume on a clean
+# CI runner copies image content+ownership — without this the mountpoint is
+# root-owned and :app:validateSigningDebug cannot create the debug keystore.
+RUN mkdir -p /home/builder/.android \
+ && chown -R builder:builder /home/builder/.android
 USER builder
 WORKDIR /workspace
