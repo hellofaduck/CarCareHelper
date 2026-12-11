@@ -1,7 +1,8 @@
 # Publishing & release engineering
 
-Status: **in progress (2026-12-11)**. Target: public repo
-`github.com/hellofaduck/CarCareHelper`, license Apache-2.0.
+Status: **LIVE** — public at `github.com/hellofaduck/CarCareHelper`,
+first release `v0.1.0` shipped 2026-12-11 (CI green, updater E2E proven).
+License Apache-2.0.
 
 ## Decisions (locked)
 
@@ -15,37 +16,76 @@ Status: **in progress (2026-12-11)**. Target: public repo
 - **Distribution**: GitHub Releases only. F-Droid (REQUEST_INSTALL_PACKAGES
   anti-feature review / disabled-updater channel) and Google Play remain
   possible later, decision pending.
+- **Public commit identity**: `Vyacheslav <49034105+hellofaduck@users.noreply.github.com>`
+  (GitHub noreply; pass explicitly with `git -c user.name=… -c user.email=…`
+  for publish-ops commits).
 
-## Publish checklist
+## Publish checklist (complete)
 
 - [x] Privacy audit of the tree (real CSV never committed; personal references
       scrubbed: TODO, ios-port.md, fixture vehicle renamed, `.zcode/plans/`
-      untracked).
+      untracked; real STO name fictionalized everywhere incl. demo seed).
 - [x] Vendored skills attribution complete + license texts vendored.
 - [x] LICENSE → Apache-2.0; README badges/screenshots/features
       (EN `README.md` + RU `README.ru.md`); issue templates.
 - [x] Screenshots (`docs/screenshots/01..05-*.png`, EN; reused by the RU README).
-- [ ] `scripts/release.sh init` — real keystore + `release/keystore.properties`
+- [x] `scripts/release.sh init` — real keystore + `release/keystore.properties`
       (owner backs both up; losing them kills the update path forever).
-- [ ] GitHub secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
+- [x] GitHub secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
       `KEY_PASSWORD`.
-- [x] Replace `REPO_SLUG` placeholder in
-      `app/src/main/java/com/carcarehelper/app/update/UpdateConfig.kt`
-      with `hellofaduck/CarCareHelper` (landed in the publish-slug merge BEFORE
-      the first release tag; a pin test now asserts the published slug).
-- [ ] Create the public repo (gh), push the squashed `main`, set description +
-      topics (android, android-app, apk, foss, open-source, kotlin,
-      jetpack-compose, material3, car, car-maintenance, offline-first — the
-      discovery-oriented set for store clients like Komi Store, which detects
-      the Android platform by the `.apk` release asset, and GitHub topic
-      pages), branch protection requiring CI, private vulnerability
-      reporting (SECURITY.md already points to it).
-- [ ] Tag `v0.1.0` → release workflow (see below) → verify the first Release:
-      contract asset name, `sha256:` line in the body, SBOM attached, APK
-      installs over the debug/emulator build.
-- [ ] Updater E2E: build with `versionName 0.1.9` → sees v0.1.0 → downloads →
-      sha256 passes → system installer → installs. Negative: a build above the
-      release shows «актуально».
+- [x] Replace `REPO_SLUG` placeholder in `app/.../update/UpdateConfig.kt`
+      with `hellofaduck/CarCareHelper` (a pin test asserts the published slug).
+- [x] Public repo created (gh), squashed `main` pushed, description + topics
+      (android, android-app, apk, foss, open-source, kotlin, jetpack-compose,
+      material3, car, car-maintenance, offline-first — the discovery-oriented
+      set for store clients like Komi Store, which detects the Android
+      platform by the `.apk` release asset), branch protection (required
+      check `pipeline`, `enforce_admins=false` so the owner's direct pushes
+      keep working while external contributors need green PRs), private
+      vulnerability reporting enabled.
+- [x] Tag `v0.1.0` → release workflow → verified: contract asset name
+      `CarCareHelper-0.1.0-100.apk`, `sha256:` line matches the downloaded
+      APK byte-for-byte, SBOM attached, APK installs.
+- [x] Updater E2E against the live release (see the recipe below).
+
+## Runbook: shipping a release
+
+1. `scripts/release.sh bump X.Y.Z` — refuses a dirty tree; updates
+   `versionName`/derived `versionCode` in `app/build.gradle.kts`, regenerates
+   `ios/Version.xcconfig`, commits `chore(release): vX.Y.Z` and creates the
+   annotated tag `vX.Y.Z`.
+2. `git push origin main vX.Y.Z` — the tag triggers `.github/workflows/release.yml`:
+   full check pipeline (reusing `ci.yml` via a job-level `workflow_call`) →
+   `release.sh verify-tag` gate (tag == versionName) → signed APK from the
+   four secrets → zipalign + `apksigner verify` in-container → rename to the
+   contract name → SBOM → git-cliff changelog → GitHub Release with the
+   `sha256:` line. Watch it: `gh run watch <id> -R hellofaduck/CarCareHelper`.
+3. Verify the release: asset named `CarCareHelper-<versionName>-<versionCode>.apk`,
+   `sha256:` line present and matching, SBOM attached.
+4. Devices on the previous release pick it up through the in-app updater
+   (if its toggle is on) or by sideloading the APK — signature continuity
+   makes both a plain in-place update.
+
+Moving a tag before anything was published from it (e.g. the workflow failed):
+`git push origin :refs/tags/vX.Y.Z` → `git tag -d vX.Y.Z` → re-tag → push.
+Never move a tag whose Release already exists.
+
+### gh on hosts without it (this repo's pattern)
+
+No host-side `gh`: use the local Docker image `cch-gh`
+(`FROM docker.io/library/alpine:3.21` + `apk add github-cli`; it has git too).
+Auth/token live in the mounted `~/.config/gh`; push from inside the container
+after `gh auth setup-git`:
+
+```bash
+docker run --rm -v "$HOME/.config/gh:/root/.config/gh" -v "$PWD:/repo" -w /repo \
+  --entrypoint sh cch-gh -c 'gh auth setup-git && git push origin main'
+```
+
+Scopes needed: `repo` + `workflow` (refresh with `gh auth refresh -s workflow`).
+Note: this Docker daemon cannot pull from ghcr.io at all ("denied" on every
+tag) — Docker Hub images only. Annotated tags: create on the HOST (the
+container git has no identity configured).
 
 ## Versioning
 
@@ -55,22 +95,47 @@ Status: **in progress (2026-12-11)**. Target: public repo
 - semver `0.x.y` until v1; git tags `v0.x.y`; Conventional Commits.
 - `versionCode = major*10000 + minor*100 + patch` (derived, monotonic,
   readable in the asset name).
-- Release flow: `scripts/release.sh bump X.Y.Z` → commit `chore(release): vX.Y.Z`
-  + annotated tag → push tag → `.github/workflows/release.yml` runs the full
-  check pipeline, gates tag == versionName, builds and signs the release APK in
-  Docker, renames it to the contract name, attaches the CycloneDX SBOM and a
-  git-cliff changelog, and publishes the GitHub Release via `gh`.
 
 ## Release engineering notes
 
 - Signing: `release/` (gitignored) holds `carcarehelper-release.jks` +
   `keystore.properties`; CI gets them from the four secrets above. Without the
   files the release buildType stays unsigned — contributor builds keep working.
+  PKCS12 keystore: ONE password for store and key (`keytool` ignores
+  `-keypass` for PKCS12; a mismatched keyPassword fails at signing), so
+  `KEY_PASSWORD` == `KEYSTORE_PASSWORD`.
 - arm64 caveat: the SDK `zipalign`/`apksigner` binaries are x86_64-only. Release
   artifacts build under `BUILDER_ARCH=amd64` (Rosetta); debug builds don't
-  touch them.
+  touch them. GitHub runners are amd64 natively.
 - R8: keep-rule tuning with the `r8-analyzer` skill and on-device verification
   of the minified release build remain open follow-ups.
+
+## Updater E2E recipe (proven on v0.1.0 — reuse for any release)
+
+Negative (up-to-date): install the current release APK → Settings →
+«Check for updates» → expect the "latest version" snackbar.
+
+Positive (update available):
+
+1. Temporarily set a LOWER version (e.g. `versionCode = 99`,
+   `versionName = "0.0.9"`) in `app/build.gradle.kts` — no commit.
+2. `BUILDER_ARCH=amd64 docker compose run --rm release` — a RELEASE-signed APK
+   (same key as the store release; a debug build would break signature
+   continuity and the system installer would reject it).
+3. Revert `app/build.gradle.kts` (`git checkout --`).
+4. `adb install -r -d <apk>` (the `-d` allows the version downgrade onto the
+   device), launch → Settings → «Check for updates» → «Version X is
+   available» → Download → Install → system "Install unknown apps" flow →
+   package installer «Update» → InstallSuccess → verify
+   `dumpsys package com.carcarehelper.app` shows the new version.
+
+Handy: the system "allow from this source" toggle (SPA settings screen) is
+not exposed to uiautomator — grant the equivalent directly:
+`adb shell appops set com.carcarehelper.app REQUEST_INSTALL_PACKAGES allow`.
+Known cosmetics: leaving and re-entering Settings resets the card from
+"ready to install" back to "Download" (re-downloads); the release body
+renders as raw markdown inside the card — keep release bodies lean, or trim
+them above the `## Installation` heading if that bothers.
 
 ## Auto-update (updater contracts)
 
@@ -100,9 +165,50 @@ them or the updater won't see/install it:
   checksum of the APK asset. The updater verifies the downloaded file against
   it and refuses to install on any mismatch.
 - Installation goes through the system installer, which enforces signature
-  continuity: updates install only over an APK signed with the same key. The
-  release keystore must therefore exist before the first public release.
+  continuity: updates install only over an APK signed with the same key.
 
 The silent app-start update check runs only while «Автоматическое обновление
 с GitHub» is enabled, throttled to at most once per 24 h; the manual
 «Проверить обновления» action in Settings works regardless.
+
+## Lessons from publishing v0.1.0 (2026-12-11)
+
+**CI traps of the first run — all fixed on main, remember them for any new
+workflow:**
+
+1. A reusable workflow is called at JOB level
+   (`jobs.check.uses: ./.github/workflows/ci.yml`). A step-level `uses:` is
+   resolved as a composite action → `Can't find 'action.yml' … Did you forget
+   to run actions/checkout?`.
+2. A named volume mounted at a path ABSENT from the image is created
+   root-owned on a fresh runner → the non-root builder user cannot write the
+   debug keystore (`validateSigningDebug` fails). Fix: pre-create the path
+   WITH the right owner in the Dockerfile — the first mount copies image
+   content AND ownership.
+3. `-Drobolectric.dependency.dir` switches Robolectric into strict offline
+   mode (LocalDependencyResolver — no downloads). It is an OrbStack-only
+   workaround and lives in `scripts/env.sh`; compose leaves
+   `JAVA_TOOL_OPTIONS` empty by default so CI runners download android-all
+   jars themselves. A fresh cache volume + this property = every Robolectric
+   test fails (~375/644).
+4. `performScrollTo` on a node produced by an async Room flow must be
+   preceded by `waitUntil { onAllNodesWithText(...).fetchSemanticsNodes().isNotEmpty() }`
+   — the header-only wait leaves lazy rows uncomposed on slower CI CPUs
+   (ProfileScreenTest strike 5, deterministic 2/2 on runners, fixed `7701dc7`).
+5. Known flake family: ProfileScreenTest (SQLiteConnectionPool is covered by
+   the retry rule; AssertionError timing flakes are not — fix the test, don't
+   rerun-and-pray on CI).
+
+**Device install:** `INSTALL_FAILED_UPDATE_INCOMPATIBLE` that persists AFTER
+the app was uninstalled means a copy still exists under ANOTHER user — on
+Android 15 check the Private Space: `pm list users` →
+`pm path --user <N> com.carcarehelper.app` per user →
+`pm uninstall --user <N> com.carcarehelper.app`. Debug→release key migration
+is a one-time uninstall (use the app's own zip backup before removing if the
+data matters; release builds are not debuggable, so `run-as` no longer works
+on them — after release install the only data path is the app's backup/restore).
+
+**Ops trivia:** Dependabot arrives within minutes of going public and its
+major-bump PRs inherit whatever CI state main had — rebase them after CI
+fixes. `zsh` cannot `source scripts/env.sh` (BASH_SOURCE) — export the env
+vars manually in zsh sessions.

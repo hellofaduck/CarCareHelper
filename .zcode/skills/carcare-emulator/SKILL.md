@@ -46,6 +46,12 @@ adb shell am start -n com.carcarehelper.app/.MainActivity
 3. **Keyboard**:
    - Hide with `emu_hide_keyboard` (= one BACK). BACK closes the IME first,
      only a second BACK would dismiss the dialog.
+   - **Conditional close (2026-12-11 lesson)**: BACK sent when the IME is
+     ALREADY closed dismisses the DIALOG and loses everything typed. Close
+     conditionally: `adb shell dumpsys input_method | tr -d '\r' | grep -q
+     'mInputShown=true' && adb shell input keyevent KEYCODE_BACK` — after IMEs
+     that auto-collapse (number fields with done-action) the unconditional
+     helper is a data-shredder.
    - **NEVER use ESC (keyevent 111)** to hide the keyboard — it dismisses the
      whole dialog and loses the input (lost data twice this way).
    - Clear a field: `emu_tap_edit_idx N` → `emu_clear 5` (MOVE_END then DELs —
@@ -60,11 +66,23 @@ adb shell am start -n com.carcarehelper.app/.MainActivity
    Cancel/Save in the TOP bar — always reachable. AlertDialog-based forms
    (part, insurance, vehicle) have Save at the BOTTOM — hide the keyboard first.
 6. **Tapping fields**: prefer `emu_tap_edit_value '<current text>'`; index maps
-   shift when a multiline field grows. Reference maps (verify against the dump):
-   - Operation form (create): 0 category · 1 title · 2 odometer · 3 works ·
-     4 parts cost · 5 labor · 6 total · 7 place · 8 comment
+   shift when a multiline field grows, when a dialog SCROLLS under an open
+   keyboard (indices are only trustworthy with the IME closed — type
+   top-down, conditional-close between fields), and between create/edit
+   (an edited record's works-and-parts TABLE rows appear as extra EditTexts
+   above Place and shift everything). Reference maps (verify against the dump):
+   - Operation form (create, 2026-12-11): 0 category SELECTOR (styled as an
+     EditText — tapping it opens the category popup, not a keyboard!) ·
+     1 title · 2 odometer (prefilled) · 3 parts cost · 4 labor · 5 total
+     (auto) · 6 place (+ table row EditTexts below for records that have them)
+   - Operation form (edit): table rows insert themselves around idx 5-7 —
+     re-dump and prefer value-taps over index-taps.
    - Part form: 0 name · 1 tag · 2 interval km · 3 interval months ·
-     4 odometer at install · 5 notes
+     4 odometer at install · 5 notes (create + edit identical)
+   - Works-and-parts table rows are the SOURCE OF TRUTH for costs when
+     present: a stray value typed into a table cell overrides the aggregate
+     parts/labor fields (symptom: record shows labor-only total). Clear the
+     stray cell, not the aggregates.
 7. **Screenshots**: `emu_shot /tmp/name.png`. Don't parse screenshots when a
    dump answers the question; image-analysis of screenshots is flaky (CDN URL
    signatures with `+` can 400).
@@ -88,6 +106,14 @@ adb shell am start -n com.carcarehelper.app/.MainActivity
 | SAF "Choose folder": root `Download` says "Can't use this folder" | Android privacy rule — top-level storage dirs are not grantable | CREATE NEW FOLDER inside it (e.g. `CarCareBackup`) → USE THIS FOLDER → ALLOW; second "Back up now" must still leave exactly ONE zip (rotation via document-URI overwrite) |
 | Date field unreachable by text match | DateField is a readOnly field under a clickable overlay that hides its semantics (also a TalkBack smell) | tap by coordinates (between category and title), then picker "Switch to text input mode" → type `MM/DD/YYYY` → OK |
 | App crashes / "keeps stopping" after an action | runtime bug that only real data triggers (e.g., duplicate LazyColumn keys from two id spaces) | crash triage FIRST: `adb logcat -d -b crash | grep -A 30 "FATAL EXCEPTION"` — read the top app frames before hypothesizing; re-run the trigger after the fix |
+| Dialog closed itself mid-fill, data gone | unconditional BACK/emu_hide_keyboard while the IME was already hidden (number fields auto-collapse) | conditional close via `dumpsys input_method` (rule 3); re-open and re-fill |
+| Record cost shows one component only / wrong total | a works-and-parts table cell caught a stray value (it overrides the aggregates) | re-open the form, find the EditText holding the duplicate below the labor/total pair, MOVE_END+DEL it, save |
+| Screenshot needs a clean Plan tab / no "Reminders are off" card | POST_NOTIFICATIONS not granted | `adb shell pm grant com.carcarehelper.app android.permission.POST_NOTIFICATIONS` + force-stop/relaunch removes the card |
+| Status bar cluttered in screenshots | `cmd statusbar demo start` no longer exists on API 36 (command list changed) | accept the real status bar, or hide specific icons via `cmd statusbar` subcommands that do exist; notifications can be swiped before the shot |
+| Updater E2E: "Install unknown apps" SPA screen has no tappable switch in the dump | SPA settings renders the toggle outside uiautomator semantics | `adb shell appops set com.carcarehelper.app REQUEST_INSTALL_PACKAGES allow` — identical system state to flipping the toggle |
+| Testing an UPDATE flow on-device/emulator | debug-signed build breaks signature continuity vs the release APK | build the lower version RELEASE-signed: temp `versionCode/versionName` edit → `BUILDER_ARCH=amd64 docker compose run --rm release` → `git checkout -- app/build.gradle.kts` → `adb install -r -d` (downgrade flag) |
+| Part "Remove" seemed to not delete | Remove = ARCHIVE by design («Архив (N)» collapsed section) | expected; delete permanently lives in the archive section |
+| `install -r` fails INCOMPATIBLE even after the app was uninstalled (real phones) | a copy lives under ANOTHER user — Android 15 Private Space (user 10) survives main-profile uninstall | `pm list users` → `pm path --user <N> com.carcarehelper.app` → `pm uninstall --user <N> com.carcarehelper.app` → install again |
 
 ## Headless option
 
