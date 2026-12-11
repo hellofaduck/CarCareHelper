@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -262,6 +263,12 @@ class ProfileScreenTest {
             composeRule.onAllNodesWithText("Oil level checks").fetchSemanticsNodes().isNotEmpty()
         }
         // Both levels render; the newer (80%) row sits above the older (95%) one.
+        // The header wait above only proves the section title; the history rows
+        // arrive with the oil flow's first emission, so wait for the row itself
+        // before scrolling (CI flake: performScrollTo raced the composition).
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("80%").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("80%").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("95%").assertExists()
         // −15 points (150 ml at 1000 ml per full scale) over 42 days and
@@ -290,6 +297,11 @@ class ProfileScreenTest {
 
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Oil level checks").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The row (and its delete icon) only exists once the oil flow has
+        // emitted the seeded check — same race as the history test below.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithContentDescription("Delete check").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithContentDescription("Delete check").performScrollTo().performClick()
 
