@@ -37,7 +37,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # tag gate + git-cliff changelog need full history and tags
           fetch-depth: 0
