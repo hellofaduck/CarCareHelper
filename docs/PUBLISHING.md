@@ -171,6 +171,15 @@ The silent app-start update check runs only while «Автоматическое
 с GitHub» is enabled, throttled to at most once per 24 h; the manual
 «Проверить обновления» action in Settings works regardless.
 
+Release notes surface at both ends of the flow. The Settings update card
+renders the fetched release body, and on the first launch after an update the
+app shows a dismissible «What's new» dialog with the installed version's
+notes — exactly once per version. Both renderings strip the `sha256:` line
+(it remains in the release body for checksum verification only) and are fed
+from an offline changelog cache the check persists in the update settings
+(SharedPreferences survive the APK update), so showing notes adds no network
+calls; a release body without displayable text simply stays silent.
+
 ## Lessons from publishing v0.1.0 (2026-12-11)
 
 **CI traps of the first run — all fixed on main, remember them for any new

@@ -48,6 +48,7 @@ import com.carcarehelper.app.settings.ThemeSetting
 import com.carcarehelper.app.settings.VehicleSelectionStore
 import com.carcarehelper.app.update.UpdateController
 import com.carcarehelper.app.update.UpdateState
+import com.carcarehelper.app.update.installedVersionName
 
 /**
  * Inputs of the self-update card: the controller's machine state, the
@@ -134,7 +135,7 @@ internal fun SettingsScreen(
     // settings store; the local state mirrors it so the switch flips at once.
     val updateSettingsStore = appContainer().updateSettingsStore
     var autoUpdateEnabled by remember { mutableStateOf(updateSettingsStore.autoUpdateEnabled()) }
-    val currentVersion = remember(context) { context.currentVersionName() }
+    val currentVersion = remember(context) { context.installedVersionName() }
 
     SettingsEventCollectors(
         settingsViewModel = settingsViewModel,
@@ -312,10 +313,6 @@ private fun rememberUpdateController(): UpdateController {
     val container = appContainer()
     return remember(container) { container.updateController() }
 }
-
-/** Installed versionName for the update card's current-version line; blank on failure. */
-private fun Context.currentVersionName(): String =
-    runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
 
 /** Subscribes the screen to the ViewModel's one-shot flows (snackbars). */
 @Composable

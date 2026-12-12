@@ -11,8 +11,9 @@ import kotlinx.serialization.json.contentOrNull
 /**
  * The release a startup check found and persisted for the Settings card.
  * Everything [UpdateController] needs to re-offer the update (and redownload
- * it) after process death; notes are not persisted — they live on the card
- * only while the release was just fetched.
+ * it) after process death; [notes] ride along (the RAW release body — user
+ * facing rendering strips the checksum line) so a restored card still shows
+ * the release notes.
  */
 data class PendingRelease(
     val tag: String,
@@ -20,6 +21,20 @@ data class PendingRelease(
     val versionName: String,
     val apkAssetUrl: String,
     val sha256: String?,
+    val notes: String? = null,
+)
+
+/**
+ * Offline changelog cache: the notes of the release the updater last found,
+ * keyed by its versionName. Written at check time (also by the silent startup
+ * check), read on the first launch after the APK update installs — so the
+ * «What's new» dialog works offline with no extra network calls. It survives
+ * the update because SharedPreferences persist across it; it lives under its
+ * own key so the stale-pending cleanup never discards it.
+ */
+data class CachedChangelog(
+    val versionName: String,
+    val notes: String,
 )
 
 /** Update cadence + availability policy; pure JVM (see BackupPolicy). */
@@ -74,6 +89,18 @@ interface UpdateSettingsStore {
     /** Stores (or clears with null) the pending release. */
     fun setPendingRelease(release: PendingRelease?)
 
+    /** The changelog cache written by the last check that found a newer release. */
+    fun cachedChangelog(): CachedChangelog?
+
+    /** Stores (or clears with null) the cached changelog. */
+    fun setCachedChangelog(changelog: CachedChangelog?)
+
+    /** The version whose changelog the «What's new» dialog already showed. */
+    fun lastShownChangelogVersion(): String?
+
+    /** Marks [versionName] shown so the dialog never repeats for it. */
+    fun setLastShownChangelogVersion(versionName: String)
+
     /**
      * Whether the user opted into automatic (once-a-day, silent, on-start)
      * update checks; default false — automatic checks never run until this is
@@ -85,6 +112,23 @@ interface UpdateSettingsStore {
     /** Persists [autoUpdateEnabled]. */
     fun setAutoUpdateEnabled(enabled: Boolean)
 }
+
+// Pinned pref names (external tooling seeds/reads cached_changelog on an
+// emulator) and JSON field keys — file level so the store class below stays a
+// thin set of overrides and the JSON-tree helpers stay pure file functions.
+private const val PREFS_NAME = "update_settings"
+private const val KEY_LAST_CHECK = "last_check_epoch_millis"
+private const val KEY_PENDING_RELEASE = "pending_release"
+private const val KEY_AUTO_UPDATE = "auto_update_enabled"
+private const val KEY_CACHED_CHANGELOG = "cached_changelog"
+private const val KEY_LAST_SHOWN_CHANGELOG = "last_shown_changelog_version"
+private const val DEFAULT_AUTO_UPDATE = false
+private const val KEY_TAG = "tag"
+private const val KEY_VERSION_CODE = "versionCode"
+private const val KEY_VERSION_NAME = "versionName"
+private const val KEY_ASSET_URL = "apkAssetUrl"
+private const val KEY_SHA256 = "sha256"
+private const val KEY_NOTES = "notes"
 
 /** SharedPreferences-backed [UpdateSettingsStore]; survives process death. */
 class SharedPrefsUpdateSettingsStore(
@@ -116,47 +160,77 @@ class SharedPrefsUpdateSettingsStore(
         }
     }
 
-    /** kotlinx JSON tree (no codegen plugin) — robust field order and types. */
-    private fun PendingRelease.encode(): String =
-        buildJsonObject {
-            put(KEY_TAG, JsonPrimitive(tag))
-            put(KEY_VERSION_CODE, JsonPrimitive(versionCode))
-            put(KEY_VERSION_NAME, JsonPrimitive(versionName))
-            put(KEY_ASSET_URL, JsonPrimitive(apkAssetUrl))
-            put(KEY_SHA256, JsonPrimitive(sha256))
-        }.toString()
+    override fun cachedChangelog(): CachedChangelog? =
+        prefs.getString(KEY_CACHED_CHANGELOG, null)?.let { raw ->
+            (runCatching { Json.parseToJsonElement(raw) }.getOrNull() as? JsonObject)?.let(::changelogFrom)
+        }
 
-    /** Missing/extra fields → null; the whole release is dropped, not partially kept. */
-    private fun pendingFrom(root: JsonObject): PendingRelease? {
-        val tag = root.stringOrNull(KEY_TAG)
-        val versionCode = (root[KEY_VERSION_CODE] as? JsonPrimitive)?.content?.toLongOrNull()
-        val versionName = root.stringOrNull(KEY_VERSION_NAME)
-        val assetUrl = root.stringOrNull(KEY_ASSET_URL)
-        val sha256 = root.stringOrNull(KEY_SHA256)
-        return when {
-            tag == null || versionCode == null || versionName == null -> null
-            assetUrl == null -> null
-            else -> PendingRelease(tag, versionCode, versionName, assetUrl, sha256)
+    override fun setCachedChangelog(changelog: CachedChangelog?) {
+        prefs.edit {
+            if (changelog == null) {
+                remove(KEY_CACHED_CHANGELOG)
+            } else {
+                putString(KEY_CACHED_CHANGELOG, changelog.encode())
+            }
         }
     }
 
-    private fun JsonObject.stringOrNull(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+    override fun lastShownChangelogVersion(): String? = prefs.getString(KEY_LAST_SHOWN_CHANGELOG, null)
 
-    private companion object {
-        const val PREFS_NAME = "update_settings"
-        const val KEY_LAST_CHECK = "last_check_epoch_millis"
-        const val KEY_PENDING_RELEASE = "pending_release"
-        const val KEY_AUTO_UPDATE = "auto_update_enabled"
-        const val DEFAULT_AUTO_UPDATE = false
-        const val KEY_TAG = "tag"
-        const val KEY_VERSION_CODE = "versionCode"
-        const val KEY_VERSION_NAME = "versionName"
-        const val KEY_ASSET_URL = "apkAssetUrl"
-        const val KEY_SHA256 = "sha256"
+    override fun setLastShownChangelogVersion(versionName: String) {
+        prefs.edit { putString(KEY_LAST_SHOWN_CHANGELOG, versionName) }
     }
 }
 
-/** What the store persists for a found release (notes are dropped). */
+/** kotlinx JSON tree (no codegen plugin) — robust field order and types. */
+private fun PendingRelease.encode(): String =
+    buildJsonObject {
+        put(KEY_TAG, JsonPrimitive(tag))
+        put(KEY_VERSION_CODE, JsonPrimitive(versionCode))
+        put(KEY_VERSION_NAME, JsonPrimitive(versionName))
+        put(KEY_ASSET_URL, JsonPrimitive(apkAssetUrl))
+        put(KEY_SHA256, JsonPrimitive(sha256))
+        put(KEY_NOTES, JsonPrimitive(notes))
+    }.toString()
+
+/**
+ * Missing/extra required fields → null; the whole release is dropped, not
+ * partially kept. [notes] is optional: a pending release persisted by an
+ * older build (JSON without the field) decodes with notes = null.
+ */
+private fun pendingFrom(root: JsonObject): PendingRelease? {
+    val tag = root.stringOrNull(KEY_TAG)
+    val versionCode = (root[KEY_VERSION_CODE] as? JsonPrimitive)?.content?.toLongOrNull()
+    val versionName = root.stringOrNull(KEY_VERSION_NAME)
+    val assetUrl = root.stringOrNull(KEY_ASSET_URL)
+    val sha256 = root.stringOrNull(KEY_SHA256)
+    val notes = root.stringOrNull(KEY_NOTES)
+    return when {
+        tag == null || versionCode == null || versionName == null -> null
+        assetUrl == null -> null
+        else -> PendingRelease(tag, versionCode, versionName, assetUrl, sha256, notes)
+    }
+}
+
+private fun CachedChangelog.encode(): String =
+    buildJsonObject {
+        put(KEY_VERSION_NAME, JsonPrimitive(versionName))
+        put(KEY_NOTES, JsonPrimitive(notes))
+    }.toString()
+
+private fun changelogFrom(root: JsonObject): CachedChangelog? {
+    val versionName = root.stringOrNull(KEY_VERSION_NAME)
+    val notes = root.stringOrNull(KEY_NOTES)
+    return when {
+        versionName == null || notes == null -> null
+        else -> CachedChangelog(versionName, notes)
+    }
+}
+
+/** org.json-style `optString` tolerance: JsonNull / missing key → null. */
+private fun JsonObject.stringOrNull(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+/** What the store persists for a found release (notes ride along for the card). */
 internal fun ReleaseInfo.toPendingRelease(): PendingRelease =
     PendingRelease(
         tag = tag,
@@ -164,6 +238,7 @@ internal fun ReleaseInfo.toPendingRelease(): PendingRelease =
         versionName = versionName,
         apkAssetUrl = apkAssetUrl,
         sha256 = sha256,
+        notes = notes,
     )
 
 /** Rebuilds a card-offerable release; the asset name rides in the URL. */
@@ -175,5 +250,5 @@ internal fun PendingRelease.toReleaseInfo(): ReleaseInfo =
         apkAssetUrl = apkAssetUrl,
         apkAssetName = apkAssetUrl.substringAfterLast('/'),
         sha256 = sha256,
-        notes = null,
+        notes = notes,
     )

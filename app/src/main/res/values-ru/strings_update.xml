@@ -21,4 +21,9 @@
     <string name="update_error_network">Ошибка сети — проверьте подключение и попробуйте ещё раз</string>
     <string name="update_error_checksum">Загруженный файл повреждён. Попробуйте ещё раз.</string>
     <string name="update_error_generic">Не удалось обновить приложение</string>
+
+    <!-- Диалог «Что нового» (первый запуск после обновления, один раз на версию) -->
+    <string name="whats_new_title">Что нового</string>
+    <string name="whats_new_version">Версия %1$s</string>
+    <string name="whats_new_close">Закрыть</string>
 </resources>

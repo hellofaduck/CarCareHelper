@@ -125,6 +125,50 @@ class UpdateSectionTest {
     }
 
     @Test
+    fun available_notesWithChecksumLine_showsTheHumanLines_only() {
+        setContent(
+            UpdateCardState(
+                state =
+                    UpdateState.Available(
+                        release =
+                            release(
+                                notes = "Tire set history\n\nsha256: $TEST_SHA256\n\nFaster import.",
+                            ),
+                    ),
+                currentVersion = "0.1.0",
+            ),
+        )
+
+        composeRule.onNodeWithText("Tire set history\n\nFaster import.").assertIsDisplayed()
+        composeRule.onNodeWithText(TEST_SHA256, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun available_restoredPendingRelease_showsItsNotes() {
+        // What survives process death: pending release restored from the store
+        // (notes now ride along) and re-offered on the card.
+        val restored =
+            PendingRelease(
+                tag = "v0.2.0",
+                versionCode = 2,
+                versionName = "0.2.0",
+                apkAssetUrl = "https://example.com/CarCareHelper-0.2.0-2.apk",
+                sha256 = null,
+                notes = "Restored notes",
+            )
+
+        setContent(
+            UpdateCardState(
+                state = UpdateState.Available(release = restored.toReleaseInfo()),
+                currentVersion = "0.1.0",
+            ),
+        )
+
+        composeRule.onNodeWithText("Version 0.2.0 is available").assertIsDisplayed()
+        composeRule.onNodeWithText("Restored notes").assertIsDisplayed()
+    }
+
+    @Test
     fun downloading_showsThePercentLabel() {
         setContent(
             UpdateCardState(
@@ -193,5 +237,6 @@ class UpdateSectionTest {
     private companion object {
         const val AUTO_TITLE = "Automatic updates from GitHub"
         const val AUTO_SUMMARY = "Check for updates once a day"
+        const val TEST_SHA256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     }
 }

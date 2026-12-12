@@ -43,9 +43,14 @@ import com.carcarehelper.app.ui.profile.VehicleStatsScreen
 import com.carcarehelper.app.ui.profile.rememberVehicleAttachments
 import com.carcarehelper.app.ui.services.ServicesScreen
 import com.carcarehelper.app.ui.settings.SettingsScreen
+import com.carcarehelper.app.ui.settings.WhatsNewDialog
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import com.carcarehelper.app.ui.timeline.TimelineDependencies
 import com.carcarehelper.app.ui.timeline.TimelineScreen
+import com.carcarehelper.app.update.ChangelogDisplayPolicy
+import com.carcarehelper.app.update.ReleaseNotes
+import com.carcarehelper.app.update.UpdateSettingsStore
+import com.carcarehelper.app.update.installedVersionName
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,6 +91,10 @@ fun AppShell(
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
+
+    // «What's new» after an update: hosted at the shell root so it overlays
+    // every tab; the store is read once per composition (see [WhatsNewGate]).
+    WhatsNewGate(updateSettingsStore = defaultAppContainer().updateSettingsStore)
 
     if (showAddDialog) {
         AddVehicleDialog(
@@ -190,6 +199,43 @@ fun AppShell(
 
 @Composable
 private fun defaultAppContainer() = (LocalContext.current.applicationContext as CarCareApp).container
+
+/**
+ * The post-update «What's new» gate of the shell: reads the offline changelog
+ * cache and the installed version ONCE per composition (remember, not per
+ * recomposition) and opens [WhatsNewDialog] when the pure policy
+ * ([com.carcarehelper.app.update.ChangelogDisplayPolicy]) says the cache
+ * belongs to the installed version and was never shown for it. Dismissal
+ * marks the version shown — the dialog never repeats for it. Lightweight by
+ * design: no ViewModel behind it, the store call is synchronous SharedPreferences.
+ */
+@Composable
+private fun WhatsNewGate(updateSettingsStore: UpdateSettingsStore) {
+    val context = LocalContext.current
+    val (cachedChangelog, installedVersion) =
+        remember(updateSettingsStore, context) {
+            updateSettingsStore.cachedChangelog() to context.installedVersionName()
+        }
+    var showWhatsNew by rememberSaveable {
+        mutableStateOf(
+            ChangelogDisplayPolicy.shouldShow(
+                cached = cachedChangelog,
+                installedVersionName = installedVersion,
+                lastShownVersionName = updateSettingsStore.lastShownChangelogVersion(),
+            ),
+        )
+    }
+    if (showWhatsNew && cachedChangelog != null) {
+        WhatsNewDialog(
+            versionName = installedVersion,
+            notes = ReleaseNotes.forDisplay(cachedChangelog.notes).orEmpty(),
+            onDismiss = {
+                showWhatsNew = false
+                updateSettingsStore.setLastShownChangelogVersion(installedVersion)
+            },
+        )
+    }
+}
 
 /** The production wiring, so [MainActivity] can call [AppShell] with no arguments. */
 @Composable

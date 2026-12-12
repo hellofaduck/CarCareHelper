@@ -20,4 +20,9 @@
     <string name="update_error_network">Network error — check your connection and try again</string>
     <string name="update_error_checksum">The downloaded file is corrupted. Please try again.</string>
     <string name="update_error_generic">Update failed</string>
+
+    <!-- What\'s new dialog (first launch after an update, once per version) -->
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_version">Version %1$s</string>
+    <string name="whats_new_close">Close</string>
 </resources>

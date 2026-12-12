@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.carcarehelper.app.R
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import com.carcarehelper.app.update.ReleaseInfo
+import com.carcarehelper.app.update.ReleaseNotes
 import com.carcarehelper.app.update.UpdateController
 import com.carcarehelper.app.update.UpdateState
 import com.carcarehelper.app.update.UpdateUiEvent
@@ -143,14 +144,17 @@ private fun availableBody(
         text = stringResource(R.string.update_available, release.versionName),
         style = MaterialTheme.typography.bodyMedium,
     )
-    release.notes?.trim()?.takeIf { it.isNotEmpty() }?.let { notes ->
-        Text(
-            text = notes,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = NOTES_MAX_LINES,
-            overflow = TextOverflow.Ellipsis,
-        )
+    release.notes?.trim()?.takeIf { it.isNotEmpty() }?.let { rawNotes ->
+        // User-facing rendering: the machine-readable `sha256:` line never shows.
+        ReleaseNotes.forDisplay(rawNotes)?.let { notes ->
+            Text(
+                text = notes,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = NOTES_MAX_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
     Button(
         onClick = onDownload,
