@@ -14,6 +14,7 @@
     <string name="update_action_download">Скачать</string>
     <string name="update_status_downloading">Загрузка… %1$d%%</string>
     <string name="update_action_install">Установить</string>
+    <string name="update_notes_read_more">Читать полностью</string>
 
     <!-- Результаты обновления (снекбары) -->
     <string name="update_result_uptodate">У вас последняя версия</string>

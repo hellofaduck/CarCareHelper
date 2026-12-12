@@ -14,7 +14,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,7 +42,9 @@ import com.carcarehelper.app.update.UpdateUiEvent
  * (and only with a real release slug — see
  * [com.carcarehelper.app.update.UpdateConfig]). Dumb composable — state
  * comes from [UpdateController.state] and the persisted switch from the
- * update settings store; callbacks are wired by the Settings screen.
+ * update settings store; callbacks are wired by the Settings screen. The
+ * clipped release notes offer a «Read more» affordance that opens
+ * [WhatsNewDialog] locally (UI-only state — see [availableBody]).
  */
 @Composable
 internal fun UpdateSection(
@@ -48,6 +55,11 @@ internal fun UpdateSection(
     onInstall: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Read-more host: the dialog is a pure rendering of the release the card
+    // already holds, so no external state or store access is needed here.
+    // Dismissal only closes — the once-per-version marker belongs to the
+    // post-update dialog (the AppShell gate), never to the card.
+    var showFullNotes by remember { mutableStateOf(false) }
     Card(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -72,7 +84,12 @@ internal fun UpdateSection(
                         Text(stringResource(R.string.update_action_check))
                     }
                 is UpdateState.Checking -> checkingBody()
-                is UpdateState.Available -> availableBody(card.state.release, onDownload)
+                is UpdateState.Available ->
+                    availableBody(
+                        card.state.release,
+                        onDownload,
+                        onReadFullNotes = { showFullNotes = true },
+                    )
                 is UpdateState.Downloading -> downloadingBody(card.state.release.versionName, card.state.percent)
                 is UpdateState.Ready ->
                     Button(
@@ -83,6 +100,16 @@ internal fun UpdateSection(
                     }
             }
         }
+    }
+    // Only while the offer is on screen: any state change (download started,
+    // check reset the card) tears the dialog down with the body.
+    val available = card.state as? UpdateState.Available
+    if (showFullNotes && available != null) {
+        WhatsNewDialog(
+            versionName = available.release.versionName,
+            notes = ReleaseNotes.forDisplay(available.release.notes).orEmpty(),
+            onDismiss = { showFullNotes = false },
+        )
     }
 }
 
@@ -139,6 +166,7 @@ private fun checkingBody() {
 private fun availableBody(
     release: ReleaseInfo,
     onDownload: () -> Unit,
+    onReadFullNotes: () -> Unit,
 ) {
     Text(
         text = stringResource(R.string.update_available, release.versionName),
@@ -147,13 +175,29 @@ private fun availableBody(
     release.notes?.trim()?.takeIf { it.isNotEmpty() }?.let { rawNotes ->
         // User-facing rendering: the machine-readable `sha256:` line never shows.
         ReleaseNotes.forDisplay(rawNotes)?.let { notes ->
+            // The 4-line clip stays; the Read-more affordance appears only
+            // when the text really overflows (measured, not assumed), so
+            // short notes keep the card compact. Tapping opens the same
+            // WhatsNewDialog the post-update gate hosts — one shared
+            // rendering of the full notes.
+            var notesOverflowing by remember(notes) { mutableStateOf(false) }
             Text(
                 text = notes,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = NOTES_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
+                onTextLayout = { textLayoutResult -> notesOverflowing = textLayoutResult.hasVisualOverflow },
             )
+            if (notesOverflowing) {
+                TextButton(onClick = onReadFullNotes) {
+                    Text(
+                        text = stringResource(R.string.update_notes_read_more),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
     Button(

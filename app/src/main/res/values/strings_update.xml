@@ -13,6 +13,7 @@
     <string name="update_action_download">Download</string>
     <string name="update_status_downloading">Downloading… %1$d%%</string>
     <string name="update_action_install">Install</string>
+    <string name="update_notes_read_more">Read more</string>
 
     <!-- Update outcomes (snackbars) -->
     <string name="update_result_uptodate">You are on the latest version</string>

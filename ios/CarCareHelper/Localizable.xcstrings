@@ -7261,6 +7261,22 @@
         }
       }
     },
+    "update_notes_read_more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read more"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читать полностью"
+          }
+        }
+      }
+    },
     "update_result_uptodate": {
       "localizations": {
         "en": {

@@ -18,6 +18,7 @@ import com.carcarehelper.app.update.FakeApkDownloader
 import com.carcarehelper.app.update.FakeReleaseClient
 import com.carcarehelper.app.update.FakeUpdateSettingsStore
 import com.carcarehelper.app.update.ReleaseFetchResult
+import com.carcarehelper.app.update.ReleaseInfo
 import com.carcarehelper.app.update.SharedPrefsUpdateSettingsStore
 import com.carcarehelper.app.update.UpdateController
 import com.carcarehelper.app.update.UpdateInstaller
@@ -40,7 +41,8 @@ import org.robolectric.annotation.Config
  * card is always visible, the automatic-updates switch ships OFF and flipping
  * it persists through the SharedPreferences store, and the manual check keeps
  * working in either toggle state (a failed check surfaces as an error
- * snackbar).
+ * snackbar). Clipped release notes grow a «Read more» affordance that opens
+ * the full notes in the shared What's-new dialog.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -153,6 +155,60 @@ class UpdateSettingsScreenTest {
         }
     }
 
+    @Test
+    fun longReleaseNotes_readMoreOpensTheFullDialog_thenClosesBackToTheCard() {
+        seedVehicle()
+        setSettingsContent(foundNewerController(notes = LONG_NOTES))
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Check for updates").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Check for updates").performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Version 0.2.0 is available").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The affordance is gated on the measured text overflow, so it lands
+        // one layout after the notes — wait for it explicitly.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Read more").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Read more").performScrollTo().performClick()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("What's new").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Version 0.2.0").assertIsDisplayed()
+        // Exactly two nodes carry the full display text: the card's clipped
+        // line (the clip is visual only) and the dialog body.
+        assertEquals(2, composeRule.onAllNodesWithText(LONG_NOTES_DISPLAYED).fetchSemanticsNodes().size)
+        composeRule.onAllNodesWithText(TEST_SHA256, substring = true).fetchSemanticsNodes().isEmpty()
+
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("What's new").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("Version 0.2.0 is available").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Download").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Read more").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun shortReleaseNotes_showNoReadMoreAffordance() {
+        seedVehicle()
+        setSettingsContent(foundNewerController(notes = "Tire set history"))
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Check for updates").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Check for updates").performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Download").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onAllNodesWithText("Read more").fetchSemanticsNodes().isEmpty()
+        composeRule.onAllNodesWithText("What's new").fetchSemanticsNodes().isEmpty()
+    }
+
     private fun failingController(): UpdateController =
         UpdateController(
             client = FakeReleaseClient(ReleaseFetchResult.NetworkError("connection refused")),
@@ -161,6 +217,32 @@ class UpdateSettingsScreenTest {
             store = FakeUpdateSettingsStore(),
             scope = CoroutineScope(SupervisorJob()),
             installedVersionCode = { 1L },
+        )
+
+    /** A controller whose check finds a newer release (versionCode 2 > installed 1). */
+    private fun foundNewerController(notes: String?): UpdateController =
+        UpdateController(
+            client = FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 2, notes = notes))),
+            downloader = FakeApkDownloader(),
+            installer = UpdateInstaller(appContext) { },
+            store = FakeUpdateSettingsStore(),
+            scope = CoroutineScope(SupervisorJob()),
+            installedVersionCode = { 1L },
+        )
+
+    private fun release(
+        versionCode: Long,
+        versionName: String = "0.2.0",
+        notes: String?,
+    ): ReleaseInfo =
+        ReleaseInfo(
+            tag = "v$versionName",
+            versionCode = versionCode,
+            versionName = versionName,
+            apkAssetUrl = "https://example.com/CarCareHelper-$versionName-$versionCode.apk",
+            apkAssetName = "CarCareHelper-$versionName-$versionCode.apk",
+            sha256 = null,
+            notes = notes,
         )
 
     private fun setSettingsContent(updateController: UpdateController) {
@@ -186,5 +268,34 @@ class UpdateSettingsScreenTest {
         const val TIMEOUT_MILLIS = 10_000L
         const val AUTO_TITLE = "Automatic updates from GitHub"
         const val AUTO_SUMMARY = "Check for updates once a day"
+        const val TEST_SHA256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+        /** Raw release body: more human lines than the card's 4-line clip + the checksum line. */
+        val LONG_NOTES =
+            """
+            Tire set history with seasons and sizes
+            Faster CSV import for large archives
+            Planned maintenance reminders rebuilt
+            Expense categories are now editable
+
+            sha256: $TEST_SHA256
+
+            Backup archives now include tire sets
+            Fixed odometer parsing for extra spaces
+            Oil service history keeps its own feed
+            """.trimIndent()
+
+        /** [LONG_NOTES] as ReleaseNotes.forDisplay renders it: checksum line gone, blank runs collapsed. */
+        val LONG_NOTES_DISPLAYED =
+            """
+            Tire set history with seasons and sizes
+            Faster CSV import for large archives
+            Planned maintenance reminders rebuilt
+            Expense categories are now editable
+
+            Backup archives now include tire sets
+            Fixed odometer parsing for extra spaces
+            Oil service history keeps its own feed
+            """.trimIndent()
     }
 }
