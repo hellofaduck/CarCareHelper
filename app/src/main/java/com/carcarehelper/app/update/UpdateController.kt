@@ -129,6 +129,15 @@ class UpdateController(
             is ReleaseFetchResult.Found ->
                 if (UpdatePolicy.isNewer(result.release.versionCode, installedVersionCode())) {
                     store.setPendingRelease(result.release.toPendingRelease())
+                    // Offline changelog cache for the post-update «What's new»
+                    // dialog: written at check time (silent checks included,
+                    // always overwritten), read after the APK installs.
+                    store.setCachedChangelog(
+                        CachedChangelog(
+                            versionName = result.release.versionName,
+                            notes = result.release.notes.orEmpty(),
+                        ),
+                    )
                     stateFlow.value = UpdateState.Available(result.release)
                 } else {
                     store.setPendingRelease(null)
@@ -176,6 +185,10 @@ class UpdateController(
     /**
      * A release persisted by an earlier startup check re-offers itself until
      * the installed build catches up with it (then it is stale and cleared).
+     * The changelog cache and the last-shown marker are deliberately NOT
+     * touched: the pending release going stale means that build was installed
+     * — exactly when the cached changelog is needed for the «What's new»
+     * dialog.
      */
     private fun initialState(): UpdateState {
         val pending = store.pendingRelease()

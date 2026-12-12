@@ -113,10 +113,13 @@ class TireInstallFlowTest {
             composeRule.onAllNodesWithText("Install tire set").fetchSemanticsNodes().isEmpty()
         }
 
-        // Statuses swapped: the old (Nokian) set is now AWAITING.
+        // Statuses swapped: the old (Nokian) set is now AWAITING. Wait for the
+        // swap to fully land before asserting — both rows can transiently read
+        // "Awaiting" (Nokian already flipped, Michelin not yet recomposed);
+        // the settled state has exactly one "Awaiting" row.
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Nokian", substring = true))
         composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodesWithText("Awaiting").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Awaiting").fetchSemanticsNodes().size == 1
         }
         composeRule.onNodeWithText("Awaiting").assertIsDisplayed()
 

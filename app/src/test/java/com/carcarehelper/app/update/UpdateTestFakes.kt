@@ -50,6 +50,8 @@ class FakeUpdateSettingsStore : UpdateSettingsStore {
     private var lastCheck: Long? = null
     private var pending: PendingRelease? = null
     private var autoUpdate: Boolean = false
+    private var changelog: CachedChangelog? = null
+    private var lastShownChangelogVersion: String? = null
 
     override fun lastCheckEpochMillis(): Long? = lastCheck
 
@@ -61,6 +63,18 @@ class FakeUpdateSettingsStore : UpdateSettingsStore {
 
     override fun setPendingRelease(release: PendingRelease?) {
         pending = release
+    }
+
+    override fun cachedChangelog(): CachedChangelog? = changelog
+
+    override fun setCachedChangelog(changelog: CachedChangelog?) {
+        this.changelog = changelog
+    }
+
+    override fun lastShownChangelogVersion(): String? = lastShownChangelogVersion
+
+    override fun setLastShownChangelogVersion(versionName: String) {
+        lastShownChangelogVersion = versionName
     }
 
     override fun autoUpdateEnabled(): Boolean = autoUpdate

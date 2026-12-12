@@ -42,8 +42,9 @@ object ReleaseInfoParser {
     private val ASSET_NAME_REGEX = Regex("^CarCareHelper-(.+)-(\\d+)\\.apk$")
 
     // One line of the release body: `sha256: <64 hex>` (case-insensitive key
-    // and digits, lowercase output).
-    private val SHA256_LINE_REGEX = Regex("(?im)^sha256:\\s*([0-9a-f]{64})\\s*$")
+    // and digits, lowercase output). Shared with [ReleaseNotes] — the same
+    // line is stripped from user-facing rendering.
+    internal val SHA256_LINE_REGEX = Regex("(?im)^sha256:\\s*([0-9a-f]{64})\\s*$")
 
     private const val KEY_TAG_NAME = "tag_name"
     private const val KEY_BODY = "body"

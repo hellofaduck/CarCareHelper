@@ -62,6 +62,55 @@ class UpdateControllerTest {
         }
 
     @Test
+    fun check_findsNewerRelease_cachesTheChangelog_andPersistsPendingWithNotes() =
+        runTest(testDispatcher) {
+            val controller = createController(FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 2))))
+            collectEvents(controller)
+
+            controller.checkNow()
+            awaitUntil { controller.state.value is UpdateState.Available }
+
+            assertEquals(
+                CachedChangelog(versionName = "0.2.0", notes = "What's new in 0.2.0"),
+                store.cachedChangelog(),
+            )
+            assertEquals("What's new in 0.2.0", store.pendingRelease()?.notes)
+        }
+
+    @Test
+    fun check_findsNewerReleaseWithoutNotes_cachesEmptyNotes() =
+        runTest(testDispatcher) {
+            val controller =
+                createController(
+                    FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 2, notes = null))),
+                )
+            collectEvents(controller)
+
+            controller.checkNow()
+            awaitUntil { controller.state.value is UpdateState.Available }
+
+            assertEquals(
+                CachedChangelog(versionName = "0.2.0", notes = ""),
+                store.cachedChangelog(),
+            )
+        }
+
+    @Test
+    fun check_foundButNotNewer_leavesTheChangelogCacheUntouched() =
+        runTest(testDispatcher) {
+            val untouched = CachedChangelog(versionName = "0.2.0", notes = "Tire set history.")
+            store.setCachedChangelog(untouched)
+            val controller = createController(FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 1))))
+            collectEvents(controller)
+
+            controller.checkNow()
+            awaitUntil { events.contains(UpdateUiEvent.UpToDate) }
+
+            assertEquals(UpdateState.Idle, controller.state.value)
+            assertEquals(untouched, store.cachedChangelog())
+        }
+
+    @Test
     fun check_findsInstalledRelease_emitsUpToDate_andClearsPending() =
         runTest(testDispatcher) {
             store.setPendingRelease(release(versionCode = 2).toPendingRelease())
@@ -185,7 +234,10 @@ class UpdateControllerTest {
 
         val controller = createRestoredController(installedVersionCode = 1L)
 
-        assertEquals(2L, (controller.state.value as UpdateState.Available).release.versionCode)
+        val available = controller.state.value as UpdateState.Available
+        assertEquals(2L, available.release.versionCode)
+        // The notes survive process death with the pending release.
+        assertEquals("What's new in 0.2.0", available.release.notes)
     }
 
     @Test
@@ -275,6 +327,7 @@ class UpdateControllerTest {
     private fun release(
         versionCode: Long,
         versionName: String = "0.2.0",
+        notes: String? = "What's new in $versionName",
     ): ReleaseInfo =
         ReleaseInfo(
             tag = "v$versionName",
@@ -283,7 +336,7 @@ class UpdateControllerTest {
             apkAssetUrl = "https://example.com/CarCareHelper-$versionName-$versionCode.apk",
             apkAssetName = "CarCareHelper-$versionName-$versionCode.apk",
             sha256 = TEST_SHA256,
-            notes = "What's new in $versionName",
+            notes = notes,
         )
 
     private companion object {
