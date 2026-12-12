@@ -25,12 +25,14 @@ data class PendingRelease(
 )
 
 /**
- * Offline changelog cache: the notes of the release the updater last found,
- * keyed by its versionName. Written at check time (also by the silent startup
- * check), read on the first launch after the APK update installs — so the
- * «What's new» dialog works offline with no extra network calls. It survives
- * the update because SharedPreferences persist across it; it lives under its
- * own key so the stale-pending cleanup never discards it.
+ * Offline changelog cache: the notes of the release the updater last fetched,
+ * keyed by its versionName. Written at check time — for a NEWER release at
+ * Found time, and for the INSTALLED release when a check reports up to date
+ * (that is the only path that ever gives sideloaded installs their own
+ * version's notes). Read on the first launch after the APK update installs —
+ * so the «What's new» dialog works offline with no extra network calls. It
+ * survives the update because SharedPreferences persist across it; it lives
+ * under its own key so the stale-pending cleanup never discards it.
  */
 data class CachedChangelog(
     val versionName: String,
@@ -89,7 +91,7 @@ interface UpdateSettingsStore {
     /** Stores (or clears with null) the pending release. */
     fun setPendingRelease(release: PendingRelease?)
 
-    /** The changelog cache written by the last check that found a newer release. */
+    /** The changelog cache written by the last check (newer release, or the installed one on up-to-date). */
     fun cachedChangelog(): CachedChangelog?
 
     /** Stores (or clears with null) the cached changelog. */

@@ -96,10 +96,14 @@ class UpdateControllerTest {
         }
 
     @Test
-    fun check_foundButNotNewer_leavesTheChangelogCacheUntouched() =
+    fun check_upToDate_cachesTheInstalledVersionsChangelog_andClearsPending() =
         runTest(testDispatcher) {
-            val untouched = CachedChangelog(versionName = "0.2.0", notes = "Tire set history.")
-            store.setCachedChangelog(untouched)
+            // A sideloaded install (or the transition into the version that
+            // introduced the cache) never ran a Found check for its own
+            // version — the stale cache below belongs to an older build and
+            // must be replaced by the installed version's notes.
+            store.setCachedChangelog(CachedChangelog(versionName = "0.1.0", notes = "Old notes"))
+            store.setPendingRelease(release(versionCode = 2).toPendingRelease())
             val controller = createController(FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 1))))
             collectEvents(controller)
 
@@ -107,7 +111,11 @@ class UpdateControllerTest {
             awaitUntil { events.contains(UpdateUiEvent.UpToDate) }
 
             assertEquals(UpdateState.Idle, controller.state.value)
-            assertEquals(untouched, store.cachedChangelog())
+            assertEquals(
+                CachedChangelog(versionName = "0.2.0", notes = "What's new in 0.2.0"),
+                store.cachedChangelog(),
+            )
+            assertEquals(null, store.pendingRelease())
         }
 
     @Test
@@ -261,6 +269,25 @@ class UpdateControllerTest {
 
             assertEquals(UpdateState.Idle, controller.state.value)
             assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun startupCheck_upToDate_stillCachesTheInstalledVersionsChangelog_silently() =
+        runTest(testDispatcher) {
+            // The silent check has no same-launch host (the shell gate has
+            // already evaluated), so the cached notes surface on the NEXT
+            // launch via the gate — the accepted trade for sideloaded updates.
+            val controller = createController(FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 1))))
+            collectEvents(controller)
+
+            controller.runStartupCheck()
+            scheduler.advanceUntilIdle()
+
+            assertTrue(events.isEmpty())
+            assertEquals(
+                CachedChangelog(versionName = "0.2.0", notes = "What's new in 0.2.0"),
+                store.cachedChangelog(),
+            )
         }
 
     @Test

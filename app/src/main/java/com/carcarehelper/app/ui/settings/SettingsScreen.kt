@@ -46,8 +46,13 @@ import com.carcarehelper.app.settings.AppLanguage
 import com.carcarehelper.app.settings.LanguageSettingsController
 import com.carcarehelper.app.settings.ThemeSetting
 import com.carcarehelper.app.settings.VehicleSelectionStore
+import com.carcarehelper.app.update.CachedChangelog
+import com.carcarehelper.app.update.ChangelogDisplayPolicy
+import com.carcarehelper.app.update.ReleaseNotes
 import com.carcarehelper.app.update.UpdateController
+import com.carcarehelper.app.update.UpdateSettingsStore
 import com.carcarehelper.app.update.UpdateState
+import com.carcarehelper.app.update.UpdateUiEvent
 import com.carcarehelper.app.update.installedVersionName
 
 /**
@@ -136,12 +141,15 @@ internal fun SettingsScreen(
     val updateSettingsStore = appContainer().updateSettingsStore
     var autoUpdateEnabled by remember { mutableStateOf(updateSettingsStore.autoUpdateEnabled()) }
     val currentVersion = remember(context) { context.installedVersionName() }
+    // Manual-check «What's new» host — see [upToDateWhatsNewToShow].
+    var upToDateWhatsNew by remember { mutableStateOf<CachedChangelog?>(null) }
 
     SettingsEventCollectors(
         settingsViewModel = settingsViewModel,
         context = context,
         snackbarHostState = snackbarHostState,
         updateController = updateController,
+        onUpToDate = { upToDateWhatsNew = upToDateWhatsNewToShow(updateSettingsStore, currentVersion) },
     )
 
     // text/* rather than text/csv: providers serve legacy exports with odd
@@ -242,6 +250,57 @@ internal fun SettingsScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         )
     }
+
+    upToDateWhatsNew?.let { cached ->
+        UpToDateWhatsNewDialog(cached, currentVersion, updateSettingsStore) { upToDateWhatsNew = null }
+    }
+}
+
+/**
+ * The manual-check «What's new» gate: a check that reports up to date is also
+ * the first moment the INSTALLED version's notes can land in the offline
+ * changelog cache — a sideloaded install never ran a Found check for its own
+ * version ([com.carcarehelper.app.update.UpdateController] writes the cache
+ * before emitting the event). Reads the store synchronously at event time
+ * (SharedPreferences, same pattern as the shell gate) and returns the cached
+ * changelog when the pure policy
+ * ([com.carcarehelper.app.update.ChangelogDisplayPolicy]) says the installed
+ * version's notes were never shown; null otherwise (blank notes included —
+ * the policy refuses them).
+ */
+private fun upToDateWhatsNewToShow(
+    store: UpdateSettingsStore,
+    installedVersionName: String,
+): CachedChangelog? =
+    store.cachedChangelog()?.takeIf {
+        ChangelogDisplayPolicy.shouldShow(
+            cached = it,
+            installedVersionName = installedVersionName,
+            lastShownVersionName = store.lastShownChangelogVersion(),
+        )
+    }
+
+/**
+ * Renders the manual-check «What's new» dialog with the same processed notes
+ * the shell gate shows; dismissal marks the version shown through [store] —
+ * the same once-per-version marker the shell gate writes, so the gate and
+ * this host dedupe naturally.
+ */
+@Composable
+private fun UpToDateWhatsNewDialog(
+    cached: CachedChangelog,
+    versionName: String,
+    store: UpdateSettingsStore,
+    onDismiss: () -> Unit,
+) {
+    WhatsNewDialog(
+        versionName = versionName,
+        notes = ReleaseNotes.forDisplay(cached.notes).orEmpty(),
+        onDismiss = {
+            store.setLastShownChangelogVersion(versionName)
+            onDismiss()
+        },
+    )
 }
 
 /** The app-level cards, stacked; exposed for previews and tests. */
@@ -321,6 +380,7 @@ private fun SettingsEventCollectors(
     context: Context,
     snackbarHostState: SnackbarHostState,
     updateController: UpdateController,
+    onUpToDate: () -> Unit,
 ) {
     LaunchedEffect(settingsViewModel) {
         settingsViewModel.backupEvents.collect { event ->
@@ -339,9 +399,11 @@ private fun SettingsEventCollectors(
     }
 
     // Update outcomes (manual check / download / install — the silent startup
-    // check never emits events).
+    // check never emits events). An up-to-date outcome may also open the
+    // cached-notes What's-new dialog (see the host at the screen root).
     LaunchedEffect(updateController) {
         updateController.events.collect { event ->
+            if (event is UpdateUiEvent.UpToDate) onUpToDate()
             snackbarHostState.showSnackbar(updateEventMessage(context, event))
         }
     }

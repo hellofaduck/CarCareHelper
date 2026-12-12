@@ -18,15 +18,19 @@ import com.carcarehelper.app.R
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 
 /**
- * «What's new» dialog of the self-update flow. Hosted in two places, both
- * feeding it the OFFLINE changelog content — no network call happens here:
- * by the app shell on the first launch after the APK update installed a new
- * version (that version's notes from the changelog cache), and by the update
- * card's «Read more» affordance for the full notes of an offered release.
- * The notes render as plain scrollable text (the `sha256:` line is stripped
- * upstream by [com.carcarehelper.app.update.ReleaseNotes]); the dialog is
- * dismissible (backdrop tap or Close) and never blocks anything. Only the
- * shell host writes the once-per-version marker on dismissal.
+ * «What's new» dialog of the self-update flow. Hosted in three places, all
+ * feeding it OFFLINE content — no network call happens here: by the app shell
+ * on the first launch after the APK update installed a new version (that
+ * version's notes from the changelog cache), by the Settings screen when a
+ * manual check reports up to date and the installed version's cached notes
+ * were never shown (sideloaded installs — the shell gate then skips the
+ * already-shown version), and by the update card's «Read more» affordance for
+ * the full notes of an offered release. The notes render as plain scrollable
+ * text (the `sha256:` line is stripped upstream by
+ * [com.carcarehelper.app.update.ReleaseNotes]); the dialog is dismissible
+ * (backdrop tap or Close) and never blocks anything. Only the shell and
+ * Settings hosts write the once-per-version marker on dismissal — the card
+ * host does not (that marker belongs to the post-update dialog).
  */
 @Composable
 internal fun WhatsNewDialog(

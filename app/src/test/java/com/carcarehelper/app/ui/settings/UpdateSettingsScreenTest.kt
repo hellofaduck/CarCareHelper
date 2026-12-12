@@ -14,6 +14,7 @@ import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
+import com.carcarehelper.app.update.CachedChangelog
 import com.carcarehelper.app.update.FakeApkDownloader
 import com.carcarehelper.app.update.FakeReleaseClient
 import com.carcarehelper.app.update.FakeUpdateSettingsStore
@@ -22,6 +23,8 @@ import com.carcarehelper.app.update.ReleaseInfo
 import com.carcarehelper.app.update.SharedPrefsUpdateSettingsStore
 import com.carcarehelper.app.update.UpdateController
 import com.carcarehelper.app.update.UpdateInstaller
+import com.carcarehelper.app.update.UpdateSettingsStore
+import com.carcarehelper.app.update.installedVersionName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
@@ -42,7 +45,9 @@ import org.robolectric.annotation.Config
  * it persists through the SharedPreferences store, and the manual check keeps
  * working in either toggle state (a failed check surfaces as an error
  * snackbar). Clipped release notes grow a «Read more» affordance that opens
- * the full notes in the shared What's-new dialog.
+ * the full notes in the shared What's-new dialog, and an up-to-date manual
+ * check opens the same dialog for the installed version's freshly cached
+ * notes (sideloaded installs), marking the version shown on dismissal.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -158,7 +163,7 @@ class UpdateSettingsScreenTest {
     @Test
     fun longReleaseNotes_readMoreOpensTheFullDialog_thenClosesBackToTheCard() {
         seedVehicle()
-        setSettingsContent(foundNewerController(notes = LONG_NOTES))
+        setSettingsContent(foundReleaseController(release(versionCode = 2, notes = LONG_NOTES)))
 
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Check for updates").fetchSemanticsNodes().isNotEmpty()
@@ -195,7 +200,7 @@ class UpdateSettingsScreenTest {
     @Test
     fun shortReleaseNotes_showNoReadMoreAffordance() {
         seedVehicle()
-        setSettingsContent(foundNewerController(notes = "Tire set history"))
+        setSettingsContent(foundReleaseController(release(versionCode = 2, notes = "Tire set history")))
 
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Check for updates").fetchSemanticsNodes().isNotEmpty()
@@ -209,6 +214,44 @@ class UpdateSettingsScreenTest {
         composeRule.onAllNodesWithText("What's new").fetchSemanticsNodes().isEmpty()
     }
 
+    @Test
+    fun manualCheck_upToDate_showsTheCachedWhatsNewDialog_andMarksItShownOnDismiss() {
+        seedVehicle()
+        // Sideloaded scenario: the reported release IS the installed build,
+        // so the controller caches its notes right before emitting UpToDate.
+        val installed = appContext.installedVersionName()
+        val ownNotes = "Sideloaded into $installed: tire set history."
+        setSettingsContent(
+            foundReleaseController(
+                release(versionCode = 1, versionName = installed, notes = ownNotes),
+                store = SharedPrefsUpdateSettingsStore(appContext),
+            ),
+        )
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Check for updates").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Check for updates").performScrollTo().performClick()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("What's new").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(ownNotes).assertIsDisplayed()
+        val persisted = SharedPrefsUpdateSettingsStore(appContext)
+        assertEquals(
+            CachedChangelog(versionName = installed, notes = ownNotes),
+            persisted.cachedChangelog(),
+        )
+
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("What's new").fetchSemanticsNodes().isEmpty()
+        }
+        // Dismissal marks the version shown through the store — the same
+        // marker the AppShell gate writes, so the two hosts dedupe.
+        assertEquals(installed, persisted.lastShownChangelogVersion())
+    }
+
     private fun failingController(): UpdateController =
         UpdateController(
             client = FakeReleaseClient(ReleaseFetchResult.NetworkError("connection refused")),
@@ -219,13 +262,20 @@ class UpdateSettingsScreenTest {
             installedVersionCode = { 1L },
         )
 
-    /** A controller whose check finds a newer release (versionCode 2 > installed 1). */
-    private fun foundNewerController(notes: String?): UpdateController =
+    /** A controller whose check finds exactly [release]. */
+    private fun foundReleaseController(
+        release: ReleaseInfo,
+        // The up-to-date host test passes the REAL store: the screen reads
+        // the app container's SharedPrefs store, and production wires the
+        // same instance into the controller — so its cache write must land
+        // there for the dialog to open.
+        store: UpdateSettingsStore = FakeUpdateSettingsStore(),
+    ): UpdateController =
         UpdateController(
-            client = FakeReleaseClient(ReleaseFetchResult.Found(release(versionCode = 2, notes = notes))),
+            client = FakeReleaseClient(ReleaseFetchResult.Found(release)),
             downloader = FakeApkDownloader(),
             installer = UpdateInstaller(appContext) { },
-            store = FakeUpdateSettingsStore(),
+            store = store,
             scope = CoroutineScope(SupervisorJob()),
             installedVersionCode = { 1L },
         )

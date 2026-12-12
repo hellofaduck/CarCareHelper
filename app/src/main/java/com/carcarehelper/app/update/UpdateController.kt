@@ -141,6 +141,28 @@ class UpdateController(
                     stateFlow.value = UpdateState.Available(result.release)
                 } else {
                     store.setPendingRelease(null)
+                    // The fetched release IS the installed build: cache its
+                    // notes so the «What's new» dialog also covers updates
+                    // that never ran a Found check for their own version — a
+                    // sideloaded APK, or the transition into the version that
+                    // introduced this cache. Zero extra network: the notes
+                    // come from the very fetch that reported up-to-date.
+                    // Written BEFORE the event so the manual-check host reads
+                    // them at event time: a manual check opens the dialog
+                    // same-launch (the Settings screen hosts it next to the
+                    // «up to date» snackbar). The silent startup check has no
+                    // same-launch host (the shell gate has already evaluated
+                    // this launch), so its dialog appears on the NEXT launch
+                    // via the gate — the accepted trade for sideloaded
+                    // updates. Regular updater transitions don't wait either:
+                    // their notes were cached at Found-time above, so the
+                    // gate shows the dialog right after the install.
+                    store.setCachedChangelog(
+                        CachedChangelog(
+                            versionName = result.release.versionName,
+                            notes = result.release.notes.orEmpty(),
+                        ),
+                    )
                     stateFlow.value = UpdateState.Idle
                     if (!silent) eventsFlow.tryEmit(UpdateUiEvent.UpToDate)
                 }
