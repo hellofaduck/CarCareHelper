@@ -18,6 +18,7 @@
   <a href="#"><img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin" alt="Kotlin 2.4"></a>
   <a href="#"><img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4" alt="Compose M3"></a>
   <a href="#"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PR приветствуются"></a>
+  <a href="https://z.ai"><img src="https://img.shields.io/badge/Made%20with-GLM-4E6BFF?logo=z.ai&logoColor=white" alt="Made with GLM"></a>
 </p>
 
 <p align="center">
@@ -120,6 +121,13 @@ scripts/check.sh    # всё сразу, fail-fast
 Релизы управляются тегами (`scripts/release.sh bump X.Y.Z` → пуш тега → CI
 подписывает APK, прикладывает SBOM и публикует GitHub Release) — см.
 [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+## Авторы
+
+- **Вячеслав ([@hellofaduck](https://github.com/hellofaduck))** — продукт,
+  тестирование и релизы.
+- **GLM ([Z.ai](https://z.ai))** — ИИ-модель, написавшая кодовую базу в
+  агентных сессиях вместе с владельцем.
 
 ## Участие
 
