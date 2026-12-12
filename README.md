@@ -18,6 +18,7 @@
   <a href="#"><img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin" alt="Kotlin 2.4"></a>
   <a href="#"><img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4" alt="Compose M3"></a>
   <a href="#"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome"></a>
+  <a href="https://z.ai"><img src="https://img.shields.io/badge/Made%20with-GLM-4E6BFF?logo=z.ai&logoColor=white" alt="Made with GLM"></a>
 </p>
 
 <p align="center">
@@ -121,6 +122,13 @@ local emulator and `scripts/install.sh` installs the debug APK on it.
 Releasing is tag-driven (`scripts/release.sh bump X.Y.Z` → push tag → CI signs
 the APK, attaches an SBOM and publishes the GitHub Release) — see
 [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+## Contributors
+
+- **Vyacheslav ([@hellofaduck](https://github.com/hellofaduck))** — product,
+  testing and releases.
+- **GLM ([Z.ai](https://z.ai))** — the AI coding model that implemented the
+  codebase in agentic sessions alongside the owner.
 
 ## Contributing
 
