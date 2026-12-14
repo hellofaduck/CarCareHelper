@@ -4,7 +4,9 @@ import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.test.assertAny
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
@@ -608,6 +611,58 @@ class TimelineScreenTest {
             )
             seededOperationId = operationId
         }
+    }
+
+    @Test
+    fun dayBlocks_acrossYears_renderYearSeparatorsAtBoundaries() {
+        // Three years, newest first: each year's first block carries a year
+        // separator, exactly one per year. The list composes only the visible
+        // window, so every boundary is checked at its own scroll position.
+        runTest {
+            seedVehicle()
+            seedOperation(LocalDate.of(2025, 6, 10), "Spark plugs")
+            seedOperation(LocalDate.of(2024, 3, 2), "Brake fluid")
+            seedOperation(LocalDate.of(2023, 11, 30), "Cabin filter")
+        }
+        setTimelineContent()
+
+        // Top of the feed: the newest year opens the list, its header alone.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("2025").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Spark plugs").assertIsDisplayed()
+        composeRule.onNodeWithText("2025").assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithText("2025").fetchSemanticsNodes().size)
+
+        // The 2024 boundary sits directly above the 2024 block.
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Brake fluid"))
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("2024").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("2024").assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithText("2024").fetchSemanticsNodes().size)
+
+        // The 2023 boundary, one scroll further down.
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Cabin filter"))
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("2023").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("2023").assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithText("2023").fetchSemanticsNodes().size)
+    }
+
+    private suspend fun seedOperation(
+        day: LocalDate,
+        title: String,
+    ) {
+        operationRepository.save(
+            OperationParams(
+                vehicleId = seededVehicleId,
+                epochDay = day.toEpochDay(),
+                category = OperationCategory.OTHER,
+                title = title,
+            ),
+        )
     }
 
     private val applicationContext: Context

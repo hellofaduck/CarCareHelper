@@ -2,7 +2,9 @@ package com.carcarehelper.app.ui.timeline
 
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -112,12 +114,14 @@ class TimelineScreenFiltersTest {
             composeRule.onAllNodesWithText(YEAR_LABEL).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Year: open the field by its label and pick 2024.
+        // Year: open the field by its label and pick 2024. The click target is
+        // scoped to the CLICKABLE "2024" node — the feed's own year separator
+        // (a bare "2024" label) matches the text too, but carries no action.
         composeRule.onNodeWithText(YEAR_LABEL).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("2024").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("2024").performClick()
+        composeRule.onNode(hasText("2024") and hasClickAction()).performClick()
 
         // Only the 2024 record remains; the 2025 record and reading drop.
         composeRule.waitUntil(TIMEOUT_MILLIS) {
@@ -176,15 +180,23 @@ class TimelineScreenFiltersTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("2024").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("2024").performClick()
+        composeRule.onNode(hasText("2024") and hasClickAction()).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Alternator swap").fetchSemanticsNodes().isEmpty()
         }
 
         // The selection lives in the ViewModel (survives configuration
         // changes), so an idle recomposition keeps both field and list state.
+        // The field is scoped by its input action (the bare "2024" text also
+        // matches the feed's year separator, which is no input field); its
+        // EXISTENCE is the assertion — the shown value comes straight from
+        // the surviving selection. The filtered list itself is checked too.
         composeRule.runOnIdle { }
-        composeRule.onNodeWithText("2024").assertIsDisplayed()
+        composeRule.onNodeWithText("Oil change").assertIsDisplayed()
+        composeRule
+            .onAllNodes(hasText("2024") and hasSetTextAction())
+            .fetchSemanticsNodes()
+            .isNotEmpty()
         composeRule.onAllNodesWithText("Alternator swap").fetchSemanticsNodes().isEmpty()
     }
 

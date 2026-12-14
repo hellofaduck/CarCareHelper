@@ -131,7 +131,14 @@ struct TimelineTabView: View {
                     noRecordsSection
                 }
             } else {
+                // A year divider goes above every day section that opens a
+                // new year — the first one included, so the current year
+                // heads the feed (TimelineFiltering.yearOpeners).
+                let openers = TimelineFiltering.yearOpeners(in: model.dayGroups)
                 ForEach(model.dayGroups) { group in
+                    if openers.contains(group.epochDay) {
+                        yearDivider(TimelineFiltering.rowYear(of: group.epochDay))
+                    }
                     daySection(group)
                 }
             }
@@ -345,6 +352,20 @@ struct TimelineTabView: View {
         }
     }
 
+    /// The scrolling year boundary between day sections (TimelineFiltering
+    /// .yearOpeners decides where; Android pins the same bare year as a sticky
+    /// header): the year as a bold accent-colored number, no wording to
+    /// translate. Its own clear-background section keeps the grouped-card
+    /// silhouette away from the label.
+    private func yearDivider(_ year: Int) -> some View {
+        Section {
+            Text(verbatim: String(year))
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: 0, trailing: 4))
+        }
+    }
 }
 
 /// One feed row: a service record (title, category/km/cost line) or a

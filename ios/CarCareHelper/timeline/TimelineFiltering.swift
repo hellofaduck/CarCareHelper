@@ -82,6 +82,25 @@ enum TimelineFiltering {
         return years.sorted(by: >)
     }
 
+    /// The days of the given (already day-grouped, newest-first) feed that
+    /// OPEN a new year — where a year divider renders above the day section.
+    /// The first group always opens its year (there is nothing above it), so
+    /// the current year heads the feed — and a year-filtered feed shows
+    /// exactly the one divider at its top. The Swift mirror of Android's
+    /// `timelineFeedEntries` year markers (ui/timeline/TimelineScreen.kt).
+    static func yearOpeners(in dayGroups: [TimelineDayGroup]) -> Set<Int64> {
+        var openers = Set<Int64>()
+        var previousYear: Int?
+        for group in dayGroups {
+            let year = rowYear(of: group.epochDay)
+            if year != previousYear {
+                openers.insert(group.epochDay)
+                previousYear = year
+            }
+        }
+        return openers
+    }
+
     /// Distinct row kinds present in the rows, in stable declaration order —
     /// the work-type picker's options (minus the leading «все» item).
     static func filterKinds(in rows: [TimelineRow]) -> [TimelineRowKind] {

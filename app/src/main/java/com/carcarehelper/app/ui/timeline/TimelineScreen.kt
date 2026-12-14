@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
@@ -204,13 +203,18 @@ internal fun TimelineContent(
     // The merged (and, when the filters are on, filtered) feed grouped by day,
     // newest day first; within a group operations come first in repository
     // order (id, i.e. most recently added first), followed by the day's
-    // standalone odometer readings.
-    val dayGroups =
+    // standalone odometer readings — then cut into LazyColumn entries: a year
+    // header whenever the year changes between consecutive blocks (the very
+    // first block opens its year too, so the current year is always visible).
+    val feedEntries =
         remember(state.rows) {
-            state.rows
-                .groupBy { row -> row.epochDay }
-                .entries
-                .sortedByDescending { group -> group.key }
+            timelineFeedEntries(
+                state.rows
+                    .groupBy { row -> row.epochDay }
+                    .entries
+                    .sortedByDescending { group -> group.key }
+                    .map { group -> group.key to group.value },
+            )
         }
 
     LazyColumn(
@@ -235,7 +239,7 @@ internal fun TimelineContent(
                 )
             }
         }
-        if (dayGroups.isEmpty()) {
+        if (feedEntries.isEmpty()) {
             item(key = NO_OPERATIONS_KEY) {
                 OperationsEmptyHint(
                     onAddOperation = onAddOperation,
@@ -243,15 +247,23 @@ internal fun TimelineContent(
                 )
             }
         } else {
-            items(
-                items = dayGroups,
-                key = { (epochDay, _) -> "day-$epochDay" },
-            ) { (epochDay, dayRows) ->
-                DayBlock(
-                    epochDay = epochDay,
-                    rows = dayRows,
-                    onEditOperation = onEditOperation,
-                )
+            feedEntries.forEach { entry ->
+                when (entry) {
+                    is TimelineFeedEntry.YearHeader ->
+                        // Pinned while the year's blocks scroll underneath —
+                        // the boundary stays visible through the whole year.
+                        stickyHeader(key = entry.key) {
+                            YearSeparator(year = entry.year)
+                        }
+                    is TimelineFeedEntry.Day ->
+                        item(key = entry.key) {
+                            DayBlock(
+                                epochDay = entry.epochDay,
+                                rows = entry.rows,
+                                onEditOperation = onEditOperation,
+                            )
+                        }
+                }
             }
         }
     }
