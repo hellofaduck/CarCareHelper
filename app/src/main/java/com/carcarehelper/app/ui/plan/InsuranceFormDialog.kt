@@ -41,7 +41,9 @@ import com.carcarehelper.app.data.db.entity.AttachmentEntity
 import com.carcarehelper.app.data.db.entity.AttachmentOwnerType
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
 import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
+import com.carcarehelper.app.ui.parts.DateField
 import com.carcarehelper.app.ui.parts.DeleteConfirmDialog
+import com.carcarehelper.app.ui.parts.OptionalDateField
 import com.carcarehelper.app.ui.profile.AttachmentThumb
 import com.carcarehelper.app.ui.profile.AttachmentViewerDialog
 import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
@@ -259,66 +261,46 @@ private fun InsuranceTypeField(
     }
 }
 
-/** Start/end date fields with their validation messages. */
+/**
+ * The dates: an optional, checkbox-armed start and the REQUIRED end — the
+ * Android mirror of the iOS section (a native DatePicker cannot hold "no
+ * value", so optionality lives in the arming). The only reachable order
+ * error shows under the fields (Android supportingText, both fields before).
+ */
 @Composable
 private fun InsuranceDatesFields(
     form: InsuranceFormState,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = form.startDateText,
-            onValueChange = {
-                form.startDateText = it
+        OptionalDateField(
+            armed = form.hasStartDate,
+            onArmedChange = {
+                form.hasStartDate = it
                 form.issue = null
             },
-            label = { Text(stringResource(R.string.insurance_field_start_date)) },
-            isError =
-                form.issue == InsuranceFormIssue.START_INVALID ||
-                    form.issue == InsuranceFormIssue.START_AFTER_END,
-            supportingText = dateSupportingText(form.issue, start = true),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = form.endDateText,
+            value = form.startDate,
             onValueChange = {
-                form.endDateText = it
+                form.startDate = it
                 form.issue = null
             },
-            label = { Text(stringResource(R.string.insurance_field_end_date)) },
-            isError =
-                form.issue == InsuranceFormIssue.END_EMPTY ||
-                    form.issue == InsuranceFormIssue.END_INVALID ||
-                    form.issue == InsuranceFormIssue.START_AFTER_END,
-            supportingText = dateSupportingText(form.issue, start = false),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(R.string.insurance_field_start_date),
         )
-    }
-}
-
-/** Maps the current issue to the supporting-text resource of a date field. */
-@Composable
-private fun dateSupportingText(
-    issue: InsuranceFormIssue?,
-    start: Boolean,
-): (@Composable () -> Unit)? {
-    val textRes =
-        when (issue) {
-            InsuranceFormIssue.END_EMPTY ->
-                if (start) null else R.string.insurance_field_end_date_empty
-            InsuranceFormIssue.END_INVALID ->
-                if (start) null else R.string.plan_field_date_invalid
-            InsuranceFormIssue.START_INVALID ->
-                if (start) R.string.plan_field_date_invalid else null
-            InsuranceFormIssue.START_AFTER_END -> R.string.insurance_field_dates_invalid
-            else -> null
+        DateField(
+            value = form.endDate,
+            onValueChange = {
+                form.endDate = it
+                form.issue = null
+            },
+            label = stringResource(R.string.insurance_field_end_date),
+        )
+        if (form.issue == InsuranceFormIssue.START_AFTER_END) {
+            Text(
+                text = stringResource(R.string.insurance_field_dates_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
-    return if (textRes == null) {
-        null
-    } else {
-        ({ Text(stringResource(textRes)) })
     }
 }
 

@@ -40,8 +40,7 @@
     <string name="plan_form_title">Maintenance plan</string>
     <string name="plan_field_title">Title</string>
     <string name="plan_field_title_empty">Enter a title</string>
-    <string name="plan_field_due_date">Due date (YYYY-MM-DD)</string>
-    <string name="plan_field_date_invalid">Invalid date</string>
+    <string name="plan_field_due_date">Due date</string>
     <string name="plan_field_due_km">Due km</string>
     <string name="plan_field_number_invalid">Enter a number</string>
     <string name="plan_field_notes">Notes</string>
@@ -71,9 +70,8 @@
     <string name="insurance_field_custom_label_empty">Enter a label</string>
     <string name="insurance_field_insurer">Insurer</string>
     <string name="insurance_field_policy_number">Policy number</string>
-    <string name="insurance_field_start_date">Start date (YYYY-MM-DD)</string>
-    <string name="insurance_field_end_date">End date (YYYY-MM-DD)</string>
-    <string name="insurance_field_end_date_empty">Enter the end date</string>
+    <string name="insurance_field_start_date">Start date</string>
+    <string name="insurance_field_end_date">End date</string>
     <string name="insurance_field_dates_invalid">Start must not be after end</string>
     <string name="insurance_field_cost">Cost %1$s</string>
     <string name="insurance_valid_until">until %1$s</string>

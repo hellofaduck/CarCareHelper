@@ -251,8 +251,9 @@ struct TimelineMergeTests {
 
         let eastText = TimelineFormatters.dayText(day, calendar: east)
         let westText = TimelineFormatters.dayText(day, calendar: west)
-        #expect(eastText == "Oct 4, 2024")
-        #expect(westText == "Oct 4, 2024")
+        // The fixed display format — dd.MM.yyyy in every locale.
+        #expect(eastText == "04.10.2024")
+        #expect(westText == "04.10.2024")
     }
 
     @Test("epoch day conversion stays Gregorian even when the user calendar is non-Gregorian")

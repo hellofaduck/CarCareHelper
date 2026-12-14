@@ -440,11 +440,11 @@ struct TimelineErrorBanner: View {
 
 /// Display formatting for the timeline (date headers, odometer, cost).
 enum TimelineFormatters {
-    /// Epoch day → medium localized date ("Dec 8, 2026" / "8 дек. 2026 г."),
-    /// matching Android's formatEpochDay. The day number is defined in UTC
+    /// Epoch day → Date in the target zone. The day number is defined in UTC
     /// (kotlinx-datetime `toEpochDays`), so the Gregorian date is recovered in
     /// UTC first, then built in the target zone using a Gregorian calendar
     /// (so non-Gregorian user calendars don't reinterpret the Gregorian year).
+    /// Kept as the shared correctness step under [dayText].
     static func date(_ epochDay: Int64, calendar: Calendar = .current) -> Date? {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -457,18 +457,31 @@ enum TimelineFormatters {
         return localGregorian.date(from: components)
     }
 
-    /// Formats an epoch day in the given calendar/zone using value-type
-    /// `Date.FormatStyle` (thread-safe and never frozen to launch-time zone or
-    /// locale like a cached `DateFormatter`).
+    /// The fixed display format: dd.MM.yyyy with Latin digits in every
+    /// locale — POSIX locale + Gregorian + GMT keep the shared formatter
+    /// deterministic (never mutated, so formatting from any thread is safe).
+    /// Dates stay ISO in the database and CSVs — only the rendering is pinned.
+    private static let fixedDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd.MM.yyyy"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }()
+
+    /// Formats an epoch day as the fixed display date (04.10.2024) in the
+    /// given calendar/zone. The epoch-day → calendar conversion above folds
+    /// the target zone into the Date; its Y/M/D is then re-fed to the shared
+    /// POSIX formatter as a GMT instant, so the output reads exactly the
+    /// target calendar date without mutating the cached formatter.
     static func dayText(_ epochDay: Int64, calendar: Calendar = .current) -> String {
         guard let date = date(epochDay, calendar: calendar) else { return String(epochDay) }
-        var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
-        style.calendar = calendar
-        style.timeZone = calendar.timeZone
-        if let locale = calendar.locale {
-            style.locale = locale
-        }
-        return date.formatted(style)
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        var gmt = Calendar(identifier: .gregorian)
+        gmt.timeZone = TimeZone(secondsFromGMT: 0)!
+        guard let gmtInstant = gmt.date(from: components) else { return String(epochDay) }
+        return fixedDayFormatter.string(from: gmtInstant)
     }
 
     /// Cost as a literal "\(n) <symbol>" — on purpose, NOT the

@@ -2454,29 +2454,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End date (YYYY-MM-DD)"
+            "value": "End date"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Дата окончания (ГГГГ-ММ-ДД)"
-          }
-        }
-      }
-    },
-    "insurance_field_end_date_empty": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter the end date"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите дату окончания"
+            "value": "Дата окончания"
           }
         }
       }
@@ -2518,13 +2502,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start date (YYYY-MM-DD)"
+            "value": "Start date"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Дата начала (ГГГГ-ММ-ДД)"
+            "value": "Дата начала"
           }
         }
       }
@@ -5101,34 +5085,18 @@
         }
       }
     },
-    "plan_field_date_invalid": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invalid date"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Некорректная дата"
-          }
-        }
-      }
-    },
     "plan_field_due_date": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Due date (YYYY-MM-DD)"
+            "value": "Due date"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Дата (ГГГГ-ММ-ДД)"
+            "value": "Дата"
           }
         }
       }

@@ -8,7 +8,6 @@ import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Formats an integer with locale grouping separators (120,000 / 120 000). */
@@ -26,13 +25,15 @@ internal fun formatNumber(value: Int): String = formatNumber(value.toLong())
 internal fun costText(amount: Long): String =
     stringResource(R.string.cost_amount_fmt, formatNumber(amount), LocalCurrencySymbol.current)
 
-/** Formats an epoch day as a medium localized date (Oct 3, 2024). */
-internal fun formatEpochDay(epochDay: Long): String =
-    LocalDate
-        .ofEpochDay(epochDay)
-        .format(
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()),
-        )
+/**
+ * The app's one display date format: fixed dd.MM.yyyy with Latin digits in
+ * EVERY locale (Locale.ROOT keeps the digits non-localized). Dates stay ISO
+ * yyyy-MM-dd in the database and CSVs — only the rendering is pinned.
+ */
+private val DISPLAY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy").withLocale(Locale.ROOT)
+
+/** Formats an epoch day as the fixed display date (04.10.2024). */
+internal fun formatEpochDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DISPLAY_DATE_FORMAT)
 
 /**
  * Renders a month-count duration compactly: below a year as months only, from

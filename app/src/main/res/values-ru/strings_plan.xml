@@ -40,8 +40,7 @@
     <string name="plan_form_title">План ТО</string>
     <string name="plan_field_title">Название</string>
     <string name="plan_field_title_empty">Введите название плана</string>
-    <string name="plan_field_due_date">Дата (ГГГГ-ММ-ДД)</string>
-    <string name="plan_field_date_invalid">Некорректная дата</string>
+    <string name="plan_field_due_date">Дата</string>
     <string name="plan_field_due_km">Пробег, км</string>
     <string name="plan_field_number_invalid">Введите число</string>
     <string name="plan_field_notes">Заметки</string>
@@ -71,9 +70,8 @@
     <string name="insurance_field_custom_label_empty">Введите название страховки</string>
     <string name="insurance_field_insurer">Страховая компания</string>
     <string name="insurance_field_policy_number">Номер полиса</string>
-    <string name="insurance_field_start_date">Дата начала (ГГГГ-ММ-ДД)</string>
-    <string name="insurance_field_end_date">Дата окончания (ГГГГ-ММ-ДД)</string>
-    <string name="insurance_field_end_date_empty">Введите дату окончания</string>
+    <string name="insurance_field_start_date">Дата начала</string>
+    <string name="insurance_field_end_date">Дата окончания</string>
     <string name="insurance_field_dates_invalid">Начало не позже окончания</string>
     <string name="insurance_field_cost">Стоимость %1$s</string>
     <string name="insurance_valid_until">до %1$s</string>

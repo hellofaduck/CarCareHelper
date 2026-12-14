@@ -3,10 +3,9 @@ package com.carcarehelper.app.ui.plan
 import android.Manifest
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.repository.AttachmentRepository
@@ -25,6 +24,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,11 +34,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /**
- * Validation and happy path of the insurance form: the end date is required,
- * the start date must not be after the end date, and a valid policy lands in
- * the «Страховки» section.
+ * The insurance form: the calendar-picker happy path (a fresh form saves with
+ * the always-armed end date and no start) plus the pure validation state —
+ * the order guard, the custom-name requirement and the cost parse — which the
+ * pickers reduced to (the old text-parse END/START cases became unreachable).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -72,7 +75,7 @@ class InsuranceFormTest {
     }
 
     @Test
-    fun save_requiresEndDate_andRejectsStartAfterEnd() {
+    fun save_freshForm_persistsOsagoWithTodayEnd_andArmedStartOpensPicker() {
         runTest { seedVehicle() }
         setPlanContent()
 
@@ -81,22 +84,16 @@ class InsuranceFormTest {
         }
         composeRule.onNodeWithText("Add insurance").performClick()
 
-        // Empty form: end date is required. The message may sit below the
-        // dialog fold, so existence (not display) is asserted.
-        composeRule.onNodeWithText("Save").performClick()
-        composeRule.onNodeWithText("Enter the end date").assertExists()
+        // The start date is optional: unarmed by default, the checkbox arms
+        // the calendar field (the iOS toggle's Android mirror).
+        composeRule.onNodeWithText("Start date").performClick()
+        composeRule
+            .onNodeWithContentDescription("Start date", substring = true)
+            .assertExists()
 
-        // Start after end: rejected with the order message (shown under both
-        // date fields).
-        composeRule.onNodeWithText("Start date (YYYY-MM-DD)").performTextInput("2030-07-01")
-        composeRule.onNodeWithText("End date (YYYY-MM-DD)").performTextInput("2030-06-30")
-        composeRule.onNodeWithText("Save").performClick()
-        composeRule.onAllNodesWithText("Start must not be after end")[0].assertExists()
-
-        // Fixed order: saves and the dialog closes; the row then shows the
-        // policy type (the row may sit below the fold, so existence is checked).
-        composeRule.onNodeWithText("Insurer").performTextInput("Ingosstrakh")
-        composeRule.onNodeWithText("Start date (YYYY-MM-DD)").performTextReplacement("2030-01-01")
+        // The end picker is always armed, so a fresh form saves right away —
+        // no "enter the end date" state exists anymore. The armed start
+        // persists today (its default), the end today.
         composeRule.onNodeWithText("Save").performClick()
         composeRule.onNodeWithText("New policy").assertDoesNotExist()
         // The empty hint disappears as soon as the Room flow re-emits with
@@ -108,6 +105,58 @@ class InsuranceFormTest {
         val savedPolicies = runBlocking { insuranceRepository.observeForVehicle(VEHICLE_ID).first() }
         assertEquals("policy persisted", 1, savedPolicies.size)
         assertEquals("OSAGO", savedPolicies.single().typeName)
+        assertEquals(LocalDate.now().toEpochDay(), savedPolicies.single().endEpochDay)
+        assertEquals(LocalDate.now().toEpochDay(), savedPolicies.single().startEpochDay)
+    }
+
+    @Test
+    fun state_startAfterEnd_isRejected() {
+        val state = InsuranceFormState(initial = null)
+        state.hasStartDate = true
+        state.startDate = LocalDate.of(2030, 7, 1)
+        state.endDate = LocalDate.of(2030, 6, 30)
+
+        assertNull(state.buildInput())
+        assertEquals(InsuranceFormIssue.START_AFTER_END, state.issue)
+
+        // Same day is fine (strict end < start).
+        state.endDate = LocalDate.of(2030, 7, 1)
+        assertEquals(2030, state.buildInput()?.let { LocalDate.ofEpochDay(it.endEpochDay).year })
+        assertNull(state.issue)
+
+        // The unarmed start saves nothing (the checkbox cleared it).
+        state.hasStartDate = false
+        assertNull(state.buildInput()?.startEpochDay)
+    }
+
+    @Test
+    fun state_customWithoutName_isRejected() {
+        val state = InsuranceFormState(initial = null)
+        state.typeOption = InsuranceTypeOption.CUSTOM
+        state.customLabel = "   "
+
+        assertNull(state.buildInput())
+        assertEquals(InsuranceFormIssue.CUSTOM_LABEL_EMPTY, state.issue)
+
+        state.customLabel = "Touring"
+        assertEquals("Touring", state.buildInput()?.typeName)
+        assertNull(state.issue)
+    }
+
+    @Test
+    fun state_costAndEnd_roundTrip() {
+        val state = InsuranceFormState(initial = null)
+        state.costText = "9,5x"
+        assertNull(state.buildInput())
+        assertEquals(InsuranceFormIssue.COST_INVALID, state.issue)
+
+        state.costText = " 9500 "
+        state.endDate = LocalDate.of(2030, 6, 30)
+        val input = state.buildInput()!!
+        assertEquals(9_500L, input.cost)
+        assertEquals(LocalDate.of(2030, 6, 30).toEpochDay(), input.endEpochDay)
+        assertNull(input.notes)
+        assertFalse(state.hasStartDate)
     }
 
     private fun setPlanContent() {

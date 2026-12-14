@@ -28,9 +28,9 @@ import androidx.compose.ui.unit.dp
 import com.carcarehelper.app.R
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
+import com.carcarehelper.app.ui.parts.OptionalDateField
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 
 /** Editable state of [PlanFormDialog]; hoisted so the dialog stays small. */
 private class PlanFormState(
@@ -41,32 +41,26 @@ private class PlanFormState(
 
     var title by mutableStateOf(editing?.title.orEmpty())
     var selectedPresetId by mutableStateOf(editing?.presetId)
-    var dueDateText by mutableStateOf(
-        editing
-            ?.dueEpochDay
-            ?.let(LocalDate::ofEpochDay)
-            ?.toString()
-            .orEmpty(),
-    )
+
+    /** The optional due date: the checkbox arms it, unchecking clears it. */
+    var hasDueDate by mutableStateOf(editing?.dueEpochDay != null)
+    var dueDate by mutableStateOf(editing?.dueEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now())
     var dueKmText by mutableStateOf(editing?.dueKm?.toString().orEmpty())
     var notes by mutableStateOf(editing?.notes.orEmpty())
     var titleError by mutableStateOf(false)
-    var dueDateError by mutableStateOf(false)
     var dueKmError by mutableStateOf(false)
 
     /** The entered plan, or null — with the offending fields flagged — while it has errors. */
     fun input(): PlanFormInput? {
-        val parsedDueEpochDay = parseEpochDay(dueDateText)
         val parsedDueKm = dueKmText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
         titleError = title.isBlank()
-        dueDateError = dueDateText.isNotBlank() && parsedDueEpochDay == null
         dueKmError = dueKmText.isNotBlank() && parsedDueKm == null
-        if (titleError || dueDateError || dueKmError) return null
+        if (titleError || dueKmError) return null
         return PlanFormInput(
             id = editingId,
             title = title.trim(),
             presetId = selectedPresetId,
-            dueEpochDay = parsedDueEpochDay,
+            dueEpochDay = dueDate.takeIf { hasDueDate }?.toEpochDay(),
             dueKm = parsedDueKm,
             notes = notes.trim().ifBlank { null },
         )
@@ -138,22 +132,14 @@ private fun PlanFormFields(
             onRequestNewPreset = callbacks.onRequestNewPreset,
             onRequestEditPreset = callbacks.onRequestEditPreset,
         )
-        OutlinedTextField(
-            value = state.dueDateText,
-            onValueChange = {
-                state.dueDateText = it
-                state.dueDateError = false
-            },
-            label = { Text(stringResource(R.string.plan_field_due_date)) },
-            isError = state.dueDateError,
-            supportingText =
-                if (state.dueDateError) {
-                    { Text(stringResource(R.string.plan_field_date_invalid)) }
-                } else {
-                    null
-                },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+        // The optional due date — the checkbox arms it (Android mirror of the
+        // iOS toggle-armed DatePicker); an unarmed date saves nothing.
+        OptionalDateField(
+            armed = state.hasDueDate,
+            onArmedChange = { state.hasDueDate = it },
+            value = state.dueDate,
+            onValueChange = { state.dueDate = it },
+            label = stringResource(R.string.plan_field_due_date),
         )
         OutlinedTextField(
             value = state.dueKmText,
@@ -257,14 +243,6 @@ private fun PresetPickerField(
         }
     }
 }
-
-/** Parses an ISO `yyyy-MM-dd` string; blank returns null without being an error. */
-private fun parseEpochDay(text: String): Long? =
-    try {
-        LocalDate.parse(text.trim()).toEpochDay()
-    } catch (e: DateTimeParseException) {
-        null
-    }
 
 @Preview(showBackground = true)
 @Composable
