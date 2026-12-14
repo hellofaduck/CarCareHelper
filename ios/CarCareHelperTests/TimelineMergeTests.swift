@@ -15,7 +15,6 @@ struct TimelineMergeTests {
         title: String = "Замена масла",
         category: OperationCategory = .maintenance,
         totalCost: Int64? = nil,
-        isMaintenance: Bool = false,
     ) -> OperationEntity {
         OperationEntity(
             id: id,
@@ -30,7 +29,6 @@ struct TimelineMergeTests {
             totalCost: totalCost.map { KotlinLong(longLong: $0) },
             place: nil,
             comment: nil,
-            isMaintenance: isMaintenance,
         )
     }
 
@@ -184,7 +182,7 @@ struct TimelineMergeTests {
         #expect(rows.map(\.id) == ["op-5", "odo-5"])
     }
 
-    @Test("«ТО» flag, category and costs survive the Kotlin entity mapping")
+    @Test("category and costs survive the Kotlin entity mapping")
     func mapsOperationFields() {
         let rows = TimelineMerge.rows(
             operations: [
@@ -195,7 +193,6 @@ struct TimelineMergeTests {
                     title: "Замена шин",
                     category: .tireService,
                     totalCost: 6_000,
-                    isMaintenance: true,
                 ),
             ],
             odometerEntries: [],
@@ -209,7 +206,6 @@ struct TimelineMergeTests {
         #expect(row.title == "Замена шин")
         #expect(row.odometerKm == 12_345)
         #expect(row.totalCost == 6_000)
-        #expect(row.isMaintenance)
         #expect(row.category == .tireService)
         #expect(row.category.labelKey == "category_tire_service")
     }

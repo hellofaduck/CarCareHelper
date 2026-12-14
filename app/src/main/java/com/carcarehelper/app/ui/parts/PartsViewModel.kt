@@ -350,8 +350,6 @@ internal fun PartEntity.asReplacementInstalledAt(
         intervalMonths = intervalMonths,
         status = PartStatus.ACTIVE,
         notes = notes,
-        // A replacement of a routine part serves the same maintenance routine.
-        isRoutineService = isRoutineService,
     )
 
 /** Assembles the Parts tab state: current odometer, pace points, wear, tire mileage. */

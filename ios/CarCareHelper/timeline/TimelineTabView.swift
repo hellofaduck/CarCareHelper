@@ -344,10 +344,11 @@ struct TimelineTabView: View {
             .accessibilityElement(children: .combine)
         }
     }
+
 }
 
-/// One feed row: a service record (title, category/km/cost line, «ТО» badge)
-/// or a standalone odometer reading. Unary by design — one view per List row.
+/// One feed row: a service record (title, category/km/cost line) or a
+/// standalone odometer reading. Unary by design — one view per List row.
 struct TimelineFeedRow: View {
     let row: TimelineRow
 
@@ -360,18 +361,7 @@ struct TimelineFeedRow: View {
         switch row {
         case .operation(let operation):
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(verbatim: operation.title)
-                    if operation.isMaintenance {
-                        Text("maintenance_routine_label")
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                            .foregroundStyle(Color.accentColor)
-                    }
-                }
+                Text(verbatim: operation.title)
                 Text(verbatim: subtitle(operation))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

@@ -9,7 +9,6 @@ import com.carcarehelper.app.data.db.entity.OperationEntity
 import com.carcarehelper.app.data.db.entity.OperationItemEntity
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
 import com.carcarehelper.app.data.db.entity.VehicleEntity
-import com.carcarehelper.app.data.repository.MaintenanceRepository
 import com.carcarehelper.app.data.repository.OdometerEntryParams
 import com.carcarehelper.app.data.repository.OperationParams
 import com.carcarehelper.app.data.repository.VehicleParams
@@ -76,17 +75,12 @@ private data class TimelineInputs(
     val filterSelection: TimelineFilterSelection,
 )
 
-/**
- * Pre-rendered display strings of one operation row (the day block shows the
- * date). [maintenanceBadge] is non-null only for a «ТО» event — the row shows
- * it as a badge next to the title.
- */
+/** Pre-rendered display strings of one operation row (the day block shows the date). */
 internal data class OperationRowTexts(
     val title: String,
     val odometerText: String?,
     val categoryLabel: String,
     val costText: String?,
-    val maintenanceBadge: String?,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -99,8 +93,6 @@ class TimelineViewModel(
     private val odometerRepository = dependencies.odometerRepository
 
     private val operationRepository = dependencies.operationRepository
-
-    private val maintenanceRepository = dependencies.maintenanceRepository
 
     private val oilRepository = dependencies.oilRepository
 
@@ -204,26 +196,17 @@ class TimelineViewModel(
      * odometer reading. The entry is skipped when the km equals the latest one
      * (no new information).
      *
-     * A «ТО» event ([OperationParams.isMaintenance]) goes through
-     * [MaintenanceRepository.saveMaintenance] instead: the row, its item rows
-     * and the wear reset of the vehicle's routine parts are one Room
-     * transaction there.
-     *
-     * NOTE: no cross-entity transaction exists across the repositories beyond
-     * that, so the odometer recording stays a sequential follow-up call — a
-     * crash in between leaves the operation without its odometer entry.
-     * Acceptable for a single-user local MVP.
+     * NOTE: no cross-entity transaction exists across the repositories here,
+     * so the odometer recording stays a sequential follow-up call — a crash in
+     * between leaves the operation without its odometer entry. Acceptable for
+     * a single-user local MVP.
      */
     fun saveOperation(params: OperationParams) {
         viewModelScope.launch {
-            if (params.isMaintenance) {
-                maintenanceRepository.saveMaintenance(params)
-            } else {
-                val operationId = operationRepository.save(params)
-                // The form always supplies the current row set: empty means the
-                // table was removed, which must also clear stored rows.
-                operationRepository.saveItems(operationId, params.items)
-            }
+            val operationId = operationRepository.save(params)
+            // The form always supplies the current row set: empty means the
+            // table was removed, which must also clear stored rows.
+            operationRepository.saveItems(operationId, params.items)
             val km = params.odometerKm
             if (km != null) {
                 val latest = odometerRepository.latestForVehicle(params.vehicleId)

@@ -44,7 +44,6 @@ import com.carcarehelper.app.data.db.entity.ServicePresetEntity
 import com.carcarehelper.app.ui.parts.DateField
 import com.carcarehelper.app.ui.parts.DeleteConfirmDialog
 import com.carcarehelper.app.ui.parts.NumberField
-import com.carcarehelper.app.ui.parts.RoutineServiceCheck
 import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
 
 /**
@@ -187,14 +186,6 @@ private fun OperationFormFields(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         CategoryDropdown(category = state.category, onCategoryChange = { state.category = it })
-        // The «ТО» flag sits with the category — it types the record, and the
-        // hint tells what saving it will do to the routine parts' baselines.
-        RoutineServiceCheck(
-            checked = state.isMaintenance,
-            onCheckedChange = { state.isMaintenance = it },
-            label = stringResource(R.string.maintenance_routine_label),
-            supportingText = stringResource(R.string.operation_routine_service_hint),
-        )
         DateField(
             value = state.date,
             onValueChange = { state.date = it },

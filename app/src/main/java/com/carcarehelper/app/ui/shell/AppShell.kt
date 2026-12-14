@@ -26,7 +26,6 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.room.Room
 import com.carcarehelper.app.CarCareApp
 import com.carcarehelper.app.data.db.CarCareDatabase
-import com.carcarehelper.app.data.repository.MaintenanceRepository
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.OperationRepository
@@ -77,7 +76,6 @@ fun AppShell(
     val vehicleRepository = dependencies.vehicleRepository
     val odometerRepository = dependencies.odometerRepository
     val operationRepository = dependencies.operationRepository
-    val maintenanceRepository = dependencies.maintenanceRepository
     val oilRepository = dependencies.oilRepository
     val servicePresetRepository = dependencies.servicePresetRepository
     val selectionStore = dependencies.selectionStore
@@ -279,7 +277,6 @@ private fun rememberDefaultTimelineDependencies(): TimelineDependencies {
             vehicleRepository = container.vehicleRepository,
             odometerRepository = container.odometerRepository,
             operationRepository = container.operationRepository,
-            maintenanceRepository = container.maintenanceRepository,
             oilRepository = container.oilRepository,
             servicePresetRepository = container.servicePresetRepository,
             selectionStore = container.vehicleSelectionStore,
@@ -309,7 +306,6 @@ private fun rememberPreviewRepositories(): PreviewRepositories {
                     vehicleRepository = VehicleRepository(db.vehicleDao()),
                     odometerRepository = OdometerRepository(db.odometerDao()),
                     operationRepository = OperationRepository(db.operationDao()),
-                    maintenanceRepository = MaintenanceRepository(db.maintenanceDao),
                     oilRepository = OilRepository(db.oilCheckDao, db.oilReminderDao),
                     servicePresetRepository = ServicePresetRepository(db.servicePresetDao()),
                     selectionStore = PreviewVehicleSelectionStore(),

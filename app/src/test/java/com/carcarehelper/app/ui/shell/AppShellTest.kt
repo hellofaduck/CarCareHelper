@@ -12,7 +12,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.entity.OperationCategory
-import com.carcarehelper.app.data.repository.MaintenanceRepository
 import com.carcarehelper.app.data.repository.OdometerEntryParams
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
@@ -152,7 +151,6 @@ class AppShellTest {
                             vehicleRepository = vehicleRepository,
                             odometerRepository = odometerRepository,
                             operationRepository = operationRepository,
-                            maintenanceRepository = MaintenanceRepository(database.maintenanceDao),
                             oilRepository = OilRepository(database.oilCheckDao, database.oilReminderDao),
                             servicePresetRepository = ServicePresetRepository(database.servicePresetDao()),
                             selectionStore = FakeVehicleSelectionStore(),

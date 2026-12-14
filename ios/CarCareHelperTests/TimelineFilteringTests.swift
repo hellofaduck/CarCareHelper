@@ -28,7 +28,6 @@ struct TimelineFilteringTests {
             totalCost: nil,
             place: nil,
             comment: nil,
-            isMaintenance: false,
         )))
     }
 
@@ -220,7 +219,6 @@ struct TimelineFilteringTests {
                     totalCost: KotlinLong(longLong: 9_000),
                     place: nil,
                     comment: nil,
-                    isMaintenance: true,
                 ),
             ],
             odometerEntries: [

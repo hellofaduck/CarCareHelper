@@ -60,14 +60,15 @@ class IosAppContainer(
  * database file is binary-compatible with the Android build's framework
  * SQLite — zip backups restore across both platforms literally.
  *
- * All seven migrations are registered MANDATORILY. The iOS database file is
+ * All migrations are registered MANDATORILY. The iOS database file is
  * never created fresh in the wild: users restore carcare.db from backups of
- * any schema version v1–v7 made on the Android app (or earlier iOS state), and
- * Room must migrate each of them up to v8. Without an entry Room throws on
- * open ("A migration from X to Y was required but not found") — a deliberate
- * crash: the alternative, `fallbackToDestructiveMigration`, would silently
- * wipe the user's entire service history. Every migration here is the same
- * object the Android app runs, so the path 1→8 is identical on both platforms.
+ * any schema version made on the Android app (or earlier iOS state), and
+ * Room must migrate each of them up to the current version. Without an entry
+ * Room throws on open ("A migration from X to Y was required but not
+ * found") — a deliberate crash: the alternative, `fallbackToDestructiveMigration`,
+ * would silently wipe the user's entire service history. Every migration here
+ * is the same object the Android app runs, so the path is identical on both
+ * platforms.
  *
  * @param databasePath absolute path of the database file (see
  *   [IosAppContainer]).
@@ -83,6 +84,8 @@ fun createIosAppContainer(databasePath: String): IosAppContainer {
                 CarCareDatabase.MIGRATION_5_6,
                 CarCareDatabase.MIGRATION_6_7,
                 CarCareDatabase.MIGRATION_7_8,
+                CarCareDatabase.MIGRATION_8_9,
+                CarCareDatabase.MIGRATION_9_10,
             )
             .setDriver(BundledSQLiteDriver())
             // Background query context for Room's suspending queries and flow

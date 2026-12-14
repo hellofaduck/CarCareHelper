@@ -21,7 +21,6 @@ import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.RoomDatabaseBackup
 import com.carcarehelper.app.data.repository.AttachmentRepository
 import com.carcarehelper.app.data.repository.InsuranceRepository
-import com.carcarehelper.app.data.repository.MaintenanceRepository
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.OperationRepository
@@ -128,6 +127,8 @@ class AppContainer(
                 CarCareDatabase.MIGRATION_5_6,
                 CarCareDatabase.MIGRATION_6_7,
                 CarCareDatabase.MIGRATION_7_8,
+                CarCareDatabase.MIGRATION_8_9,
+                CarCareDatabase.MIGRATION_9_10,
             ).build()
 
     val vehicleRepository: VehicleRepository by lazy { VehicleRepository(database.vehicleDao()) }
@@ -135,9 +136,6 @@ class AppContainer(
     val odometerRepository: OdometerRepository by lazy { OdometerRepository(database.odometerDao()) }
 
     val operationRepository: OperationRepository by lazy { OperationRepository(database.operationDao()) }
-
-    /** The «ТО» write aggregate: operation + items + routine-parts reset, one transaction. */
-    val maintenanceRepository: MaintenanceRepository by lazy { MaintenanceRepository(database.maintenanceDao) }
 
     val partRepository: PartRepository by lazy { PartRepository(database.partDao()) }
 

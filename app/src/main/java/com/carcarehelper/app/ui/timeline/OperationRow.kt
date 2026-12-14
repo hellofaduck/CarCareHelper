@@ -24,8 +24,7 @@ import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 /**
  * One service record as a row inside a day block: title and cost on the first
  * line, odometer and category on the second (the block header carries the
- * date). A «ТО» event shows its type badge between the title and the cost.
- * Card-free by design — the block itself is the surface. Tapping opens
+ * date). Card-free by design — the block itself is the surface. Tapping opens
  * the edit form.
  */
 @Composable
@@ -52,7 +51,6 @@ internal fun OperationRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            texts.maintenanceBadge?.let { badge -> MaintenanceBadge(text = badge) }
             if (texts.costText != null) {
                 Text(
                     text = texts.costText,
@@ -67,26 +65,6 @@ internal fun OperationRow(
                     .joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** The «ТО» type badge of a maintenance event, in front of the row's cost. */
-@Composable
-private fun MaintenanceBadge(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.padding(start = 8.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }
@@ -107,7 +85,6 @@ private fun OperationRowsPreviewContent() {
                             odometerText = stringResource(R.string.unit_km, formatNumber(120_000)),
                             categoryLabel = stringResource(R.string.category_maintenance),
                             costText = costText(4_500),
-                            maintenanceBadge = stringResource(R.string.maintenance_routine_label),
                         ),
                     onClick = {},
                 )
@@ -119,7 +96,6 @@ private fun OperationRowsPreviewContent() {
                             odometerText = null,
                             categoryLabel = stringResource(R.string.category_other),
                             costText = costText(2_000),
-                            maintenanceBadge = null,
                         ),
                     onClick = {},
                 )

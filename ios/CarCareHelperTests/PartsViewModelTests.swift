@@ -76,7 +76,6 @@ struct PartsViewModelTests {
                 notes: nil,
                 removedEpochDay: removedEpochDay.map { KotlinLong(longLong: $0) },
                 removedKm: removedKm.map { KotlinInt(int: $0) },
-                isRoutineService: false,
             )
         )
     }

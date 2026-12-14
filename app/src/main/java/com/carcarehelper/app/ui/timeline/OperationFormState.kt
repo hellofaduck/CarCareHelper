@@ -44,9 +44,6 @@ internal class OperationFormState(
     var date by mutableStateOf(editing?.epochDay?.let(LocalDate::ofEpochDay) ?: defaults.today)
     var odometerText by mutableStateOf((editing?.odometerKm ?: defaults.currentOdometerKm)?.toString() ?: "")
     var details by mutableStateOf(editing?.details ?: "")
-
-    /** «ТО»: a scheduled service event; saving it resets the routine parts' wear baselines. */
-    var isMaintenance by mutableStateOf(editing?.isMaintenance ?: false)
     var partsCostText by mutableStateOf(editing?.partsCost?.toString() ?: "")
     var laborCostText by mutableStateOf(editing?.laborCost?.toString() ?: "")
     var totalCostText by mutableStateOf(editing?.totalCost?.toString() ?: "")
@@ -175,7 +172,6 @@ internal class OperationFormState(
             category = category,
             title = title.trim(),
             details = details.trim().ifBlank { null },
-            isMaintenance = isMaintenance,
             partsCost = partsCost,
             laborCost = laborCost,
             totalCost = derivedTotal ?: totalCostText.toLongOrNull(),

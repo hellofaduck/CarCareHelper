@@ -40,9 +40,6 @@ private class PartFormState(
     var installOdometerText by mutableStateOf(initial.installedKm?.toString().orEmpty())
     var notes by mutableStateOf(initial.notes.orEmpty())
 
-    /** «Часть ТО»: a «ТО» timeline event restarts this part's wear baseline. */
-    var isRoutineService by mutableStateOf(initial.isRoutineService)
-
     // Only a part that already came off has a removal point; one that never
     // got a date starts at the install date so it can be corrected.
     var removalDate by mutableStateOf(initial.removedEpochDay?.let(LocalDate::ofEpochDay) ?: installDate)
@@ -79,7 +76,6 @@ private class PartFormState(
             notes = notes.trim().ifBlank { null },
             removedEpochDay = if (archived) removalDate.toEpochDay() else null,
             removedKm = if (archived) removalOdometerText.toIntOrNull() else null,
-            isRoutineService = isRoutineService,
         )
 }
 
@@ -187,10 +183,6 @@ private fun PartFormFields(
                     null
                 },
             modifier = Modifier.fillMaxWidth(),
-        )
-        RoutineServiceCheck(
-            checked = state.isRoutineService,
-            onCheckedChange = { state.isRoutineService = it },
         )
         DateField(
             value = state.installDate,

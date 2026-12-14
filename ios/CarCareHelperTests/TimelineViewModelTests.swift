@@ -70,7 +70,6 @@ struct TimelineViewModelTests {
                 totalCost: totalCost.map { KotlinLong(longLong: $0) },
                 place: nil,
                 comment: nil,
-                isMaintenance: false,
                 items: [],
             )
         )

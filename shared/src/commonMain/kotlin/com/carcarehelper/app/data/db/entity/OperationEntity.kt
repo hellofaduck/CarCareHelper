@@ -43,11 +43,4 @@ data class OperationEntity(
     val totalCost: Long? = null,
     val place: String? = null,
     val comment: String? = null,
-    /**
-     * «ТО»: the record is a scheduled maintenance event, shown with the «ТО»
-     * badge on the timeline. Saving such an event restarts the wear baseline
-     * (install point) of every routine part of the vehicle — the parts marked
-     * [PartEntity.isRoutineService], ACTIVE only.
-     */
-    val isMaintenance: Boolean = false,
 )

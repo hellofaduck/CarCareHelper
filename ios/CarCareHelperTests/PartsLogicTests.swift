@@ -35,7 +35,6 @@ struct PartsLogicTests {
             removedKm: removedKm.map { KotlinInt(int: $0) },
             operationId: nil,
             notes: nil,
-            isRoutineService: false,
         )
     }
 

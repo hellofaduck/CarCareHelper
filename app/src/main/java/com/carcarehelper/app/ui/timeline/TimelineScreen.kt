@@ -44,7 +44,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.carcarehelper.app.R
 import com.carcarehelper.app.data.db.entity.OperationCategory
 import com.carcarehelper.app.data.db.entity.OperationEntity
-import com.carcarehelper.app.data.repository.MaintenanceRepository
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.OperationRepository
@@ -438,13 +437,6 @@ private fun operationRowTexts(operation: OperationEntity): OperationRowTexts =
             operation.totalCost?.let { cost ->
                 costText(cost)
             },
-        // The «ТО» event type: a badge on the row, right of the title.
-        maintenanceBadge =
-            if (operation.isMaintenance) {
-                stringResource(R.string.maintenance_routine_label)
-            } else {
-                null
-            },
     )
 
 @Composable
@@ -500,8 +492,6 @@ data class TimelineDependencies(
     val vehicleRepository: VehicleRepository,
     val odometerRepository: OdometerRepository,
     val operationRepository: OperationRepository,
-    /** The «ТО» write aggregate (operation + items + routine-parts reset). */
-    val maintenanceRepository: MaintenanceRepository,
     val oilRepository: OilRepository,
     /** Service presets — quick picks for the operation form's place field. */
     val servicePresetRepository: ServicePresetRepository,

@@ -36,7 +36,6 @@ struct PartFormInput: Equatable {
     var intervalMonthsText = ""
     var installEpochDay: Int64 = 0
     var installOdometerText = ""
-    var isRoutineService = false
     /// Only an already-archived row edits removal fields; one that never got
     /// a date starts at the install date so it can be corrected (Android).
     var removalEpochDay: Int64 = 0
@@ -107,7 +106,6 @@ struct PartFormInput: Equatable {
             notes: nilIfBlank(notes),
             removedEpochDay: archived ? KotlinLong(longLong: removalEpochDay) : nil,
             removedKm: archived ? Self.int32OrNull(removalOdometerText).map { KotlinInt(int: $0) } : nil,
-            isRoutineService: isRoutineService,
         )
     }
 
@@ -158,7 +156,6 @@ extension PartFormMode {
             // coerceAtLeast(0)) — the form can correct it but not go negative.
             input.installEpochDay = max(part.installedEpochDay, 0)
             input.installOdometerText = boxedInstalledKm.map { String($0.intValue) } ?? ""
-            input.isRoutineService = part.isRoutineService
             input.removalEpochDay = boxedRemovedEpochDay.map { $0.int64Value }
                 ?? max(part.installedEpochDay, 0)
             input.removalOdometerText = boxedRemovedKm.map { String($0.intValue) } ?? ""
@@ -168,9 +165,9 @@ extension PartFormMode {
         case .replacement(let source, let installedEpochDay, let installedKm):
             // Android `asReplacementInstalledAt`: the template is the removed
             // row with the install point moved to the removal stamp — name,
-            // tag, service life, notes and the routine flag carry over; the
-            // row identity (id, operationId, status, removal history) starts
-            // fresh from PartFormInput's defaults, so `toParams` inserts.
+            // tag, service life and notes carry over; the row identity
+            // (id, operationId, status, removal history) starts fresh from
+            // PartFormInput's defaults, so `toParams` inserts.
             var input = PartFormInput()
             input.name = source.name
             // Boxed Kotlin optionals are unwrapped through locals — chaining
@@ -184,7 +181,6 @@ extension PartFormMode {
             input.intervalMonthsText = boxedIntervalMonths.map { String($0.intValue) } ?? ""
             input.installEpochDay = installedEpochDay
             input.installOdometerText = installedKm.map(String.init) ?? ""
-            input.isRoutineService = source.isRoutineService
             input.notes = boxedNotes ?? ""
             // ACTIVE hides the removal section; the default only pre-ages the
             // removal date to the install day should the row be corrected
@@ -398,9 +394,6 @@ struct PartFormSheet: View {
                 .keyboardType(.numberPad)
             if input.showErrors && input.intervalMonthsInvalid {
                 errorLabel("field_interval_positive")
-            }
-            Toggle(isOn: $input.isRoutineService) {
-                Text("field_part_routine_service")
             }
         }
     }

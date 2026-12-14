@@ -46,10 +46,4 @@ data class PartEntity(
     /** Optional link to the operation that installed this part. */
     val operationId: Long? = null,
     val notes: String? = null,
-    /**
-     * «Часть ТО»: the part belongs to the vehicle's standard maintenance
-     * routine, so a «ТО» timeline event restarts its wear baseline (the
-     * install point) — see [OperationEntity.isMaintenance].
-     */
-    val isRoutineService: Boolean = false,
 )

@@ -8,7 +8,6 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import com.carcarehelper.app.data.db.dao.AttachmentDao
 import com.carcarehelper.app.data.db.dao.InsuranceDao
-import com.carcarehelper.app.data.db.dao.MaintenanceDao
 import com.carcarehelper.app.data.db.dao.OdometerDao
 import com.carcarehelper.app.data.db.dao.OilCheckDao
 import com.carcarehelper.app.data.db.dao.OilReminderDao
@@ -34,7 +33,7 @@ import com.carcarehelper.app.data.db.entity.TireSetEventEntity
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 
 /**
- * Room database for the app, version 9.
+ * Room database for the app, version 10.
  *
  * Enum columns (categories, statuses, seasons) rely on Room's built-in
  * enum-to-name conversion: values are stored as TEXT with the enum constant
@@ -58,7 +57,7 @@ import com.carcarehelper.app.data.db.entity.VehicleEntity
         OilCheckEntity::class,
         OilReminderEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @ConstructedBy(CarCareDatabaseConstructor::class)
@@ -89,9 +88,6 @@ abstract class CarCareDatabase : RoomDatabase() {
     abstract val oilCheckDao: OilCheckDao
 
     abstract val oilReminderDao: OilReminderDao
-
-    /** The «ТО» write aggregate (operation + items + routine-parts reset). */
-    abstract val maintenanceDao: MaintenanceDao
 
     companion object {
         /**
@@ -293,6 +289,117 @@ abstract class CarCareDatabase : RoomDatabase() {
                     connection.execSQL("ALTER TABLE `insurances_new` RENAME TO `insurances`")
                     connection.execSQL(
                         "CREATE INDEX IF NOT EXISTS `index_insurances_vehicleId` ON `insurances` (`vehicleId`)",
+                    )
+                }
+            }
+
+        /**
+         * v9 → v10: the routine-service («ТО» / «часть ТО») mechanism is gone —
+         * the flag columns leave both tables: `operations.isMaintenance` and
+         * `parts.isRoutineService`. SQLite's ALTER TABLE cannot drop a column
+         * on every engine this app ships on (framework SQLite predates
+         * DROP COLUMN below API 34), so both tables are rebuilt: create the
+         * new shape, copy the rows over, drop the old table, rename.
+         *
+         * `operations` is the parent of `operation_items` (ON DELETE CASCADE),
+         * and SQLite's DROP TABLE runs an implicit DELETE that fires FK
+         * actions while enforcement is on — dropping the parent first would
+         * cascade-delete every item row. So the item rows are staged FK-free
+         * first, `operation_items` is dropped, then the parent rebuild runs
+         * with no child left to cascade into, and the child comes back
+         * against the rebuilt parent. Nothing references `parts`, which drops
+         * plainly. The DDL must match schemas/.../10.json exactly or Room's
+         * post-migration validation throws.
+         */
+        val MIGRATION_9_10: Migration =
+            object : Migration(9, 10) {
+                override fun migrate(connection: SQLiteConnection) {
+                    // Staging copy of the item rows — deliberately WITHOUT a
+                    // foreign key: a live child of the original parent would be
+                    // cascade-emptied by the parent's implicit-delete-on-drop.
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `_new_operation_items` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`operationId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                            "`cost` INTEGER, `sortOrder` INTEGER NOT NULL)",
+                    )
+                    connection.execSQL(
+                        "INSERT INTO `_new_operation_items` " +
+                            "(`id`, `operationId`, `kind`, `name`, `cost`, `sortOrder`) " +
+                            "SELECT `id`, `operationId`, `kind`, `name`, `cost`, `sortOrder` " +
+                            "FROM `operation_items`",
+                    )
+                    connection.execSQL("DROP TABLE `operation_items`")
+                    // The v10 operations shape: everything but isMaintenance.
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `_new_operations` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`vehicleId` INTEGER NOT NULL, `epochDay` INTEGER NOT NULL, " +
+                            "`odometerKm` INTEGER, `category` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                            "`details` TEXT, `partsCost` INTEGER, `laborCost` INTEGER, " +
+                            "`totalCost` INTEGER, `place` TEXT, `comment` TEXT, " +
+                            "FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "INSERT INTO `_new_operations` " +
+                            "(`id`, `vehicleId`, `epochDay`, `odometerKm`, `category`, `title`, " +
+                            "`details`, `partsCost`, `laborCost`, `totalCost`, `place`, `comment`) " +
+                            "SELECT `id`, `vehicleId`, `epochDay`, `odometerKm`, `category`, `title`, " +
+                            "`details`, `partsCost`, `laborCost`, `totalCost`, `place`, `comment` " +
+                            "FROM `operations`",
+                    )
+                    connection.execSQL("DROP TABLE `operations`")
+                    connection.execSQL("ALTER TABLE `_new_operations` RENAME TO `operations`")
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_operations_vehicleId` ON `operations` (`vehicleId`)",
+                    )
+                    // The child returns, now referencing the rebuilt parent.
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `operation_items` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`operationId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                            "`cost` INTEGER, `sortOrder` INTEGER NOT NULL, " +
+                            "FOREIGN KEY(`operationId`) REFERENCES `operations`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "INSERT INTO `operation_items` " +
+                            "(`id`, `operationId`, `kind`, `name`, `cost`, `sortOrder`) " +
+                            "SELECT `id`, `operationId`, `kind`, `name`, `cost`, `sortOrder` " +
+                            "FROM `_new_operation_items`",
+                    )
+                    connection.execSQL("DROP TABLE `_new_operation_items`")
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_operation_items_operationId` " +
+                            "ON `operation_items` (`operationId`)",
+                    )
+                    // `parts` has no child tables: the plain rebuild is safe.
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `_new_parts` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`vehicleId` INTEGER NOT NULL, `name` TEXT NOT NULL, `tag` TEXT, " +
+                            "`installedEpochDay` INTEGER NOT NULL, `installedKm` INTEGER, " +
+                            "`intervalKm` INTEGER, `intervalMonths` INTEGER, `status` TEXT NOT NULL, " +
+                            "`removedEpochDay` INTEGER, `removedKm` INTEGER, `operationId` INTEGER, " +
+                            "`notes` TEXT, " +
+                            "FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "INSERT INTO `_new_parts` " +
+                            "(`id`, `vehicleId`, `name`, `tag`, `installedEpochDay`, `installedKm`, " +
+                            "`intervalKm`, `intervalMonths`, `status`, `removedEpochDay`, " +
+                            "`removedKm`, `operationId`, `notes`) " +
+                            "SELECT `id`, `vehicleId`, `name`, `tag`, `installedEpochDay`, `installedKm`, " +
+                            "`intervalKm`, `intervalMonths`, `status`, `removedEpochDay`, " +
+                            "`removedKm`, `operationId`, `notes` " +
+                            "FROM `parts`",
+                    )
+                    connection.execSQL("DROP TABLE `parts`")
+                    connection.execSQL("ALTER TABLE `_new_parts` RENAME TO `parts`")
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_parts_vehicleId` ON `parts` (`vehicleId`)",
                     )
                 }
             }

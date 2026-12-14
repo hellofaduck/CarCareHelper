@@ -25,7 +25,6 @@ struct PartsFormTests {
         removedEpochDay: Int64? = nil,
         removedKm: Int32? = nil,
         notes: String? = nil,
-        isRoutineService: Bool = false,
     ) -> PartEntity {
         PartEntity(
             id: id,
@@ -41,7 +40,6 @@ struct PartsFormTests {
             removedKm: removedKm.map { KotlinInt(int: $0) },
             operationId: nil,
             notes: notes,
-            isRoutineService: isRoutineService,
         )
     }
 
@@ -129,7 +127,6 @@ struct PartsFormTests {
         #expect(activeParams.removedKm == nil)
         let boxedInstalledKm = activeParams.installedKm
         #expect(boxedInstalledKm.map { $0.intValue } == 120_000)
-        #expect(activeParams.isRoutineService == false)
 
         var archived = PartFormInput()
         archived.id = 5
@@ -137,7 +134,6 @@ struct PartsFormTests {
         archived.archived = true
         archived.name = "Pads"
         archived.operationId = KotlinLong(longLong: 77)
-        archived.isRoutineService = true
         archived.installEpochDay = 19_400
         archived.removalEpochDay = 20_350
         archived.removalOdometerText = "106500"
@@ -145,7 +141,6 @@ struct PartsFormTests {
         #expect(archivedParams.id == 5) // update, identity untouched
         #expect(archivedParams.status == PartStatus.replaced)
         #expect(archivedParams.operationId == KotlinLong(longLong: 77))
-        #expect(archivedParams.isRoutineService == true)
         let boxedRemovedEpochDay = archivedParams.removedEpochDay
         #expect(boxedRemovedEpochDay.map { $0.int64Value } == 20_350)
         let boxedRemovedKm = archivedParams.removedKm
@@ -181,7 +176,6 @@ struct PartsFormTests {
             removedEpochDay: 20_350,
             removedKm: 106_500,
             notes: "glued pads",
-            isRoutineService: true,
         )
         let input = PartFormMode.edit(archived).makeInput(todayEpochDay: 20_796, defaultOdometerKm: 120_000)
         #expect(input.archived)
@@ -192,7 +186,6 @@ struct PartsFormTests {
         #expect(input.intervalKmText == "20000")
         #expect(input.installEpochDay == 19_400)
         #expect(input.installOdometerText == "90000")
-        #expect(input.isRoutineService == true)
         #expect(input.removalEpochDay == 20_350)
         #expect(input.removalOdometerText == "106500")
         #expect(input.notes == "glued pads")
@@ -223,7 +216,6 @@ struct PartsFormTests {
             removedEpochDay: 20_350,
             removedKm: 106_500,
             notes: "glued pads",
-            isRoutineService: true,
         )
         let input = PartFormMode.replacement(
             source: source,
@@ -231,15 +223,14 @@ struct PartsFormTests {
             installedKm: 106_500,
         ).makeInput(todayEpochDay: 20_796, defaultOdometerKm: 130_000)
 
-        // Carried from the removed row: name, tag, service life, notes,
-        // the routine flag (Android asReplacementInstalledAt keeps exactly
-        // these plus the install point).
+        // Carried from the removed row: name, tag, service life and notes
+        // (Android asReplacementInstalledAt keeps exactly these plus the
+        // install point).
         #expect(input.name == "Front brake pads")
         #expect(input.tag == "brakes")
         #expect(input.intervalKmText == "20000")
         #expect(input.intervalMonthsText == "12")
         #expect(input.notes == "glued pads")
-        #expect(input.isRoutineService == true)
 
         // The install point moves to the removal stamp — the form's
         // today/odometer defaults are ignored in this mode.

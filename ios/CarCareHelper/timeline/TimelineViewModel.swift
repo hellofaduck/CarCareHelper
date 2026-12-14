@@ -59,7 +59,6 @@ enum TimelineRow: Equatable, Identifiable {
         let category: TimelineCategory
         let odometerKm: Int32?
         let totalCost: Int64?
-        let isMaintenance: Bool
 
         /// Boxed Kotlin numbers arrive as `KotlinInt?`/`KotlinLong?`; Swift
         /// imports their NSNumber accessors as Int/Int64, so the values are
@@ -77,7 +76,6 @@ enum TimelineRow: Equatable, Identifiable {
             odometerKm = boxedKm.map { Int32($0.intValue) }
             let boxedCost = entity.totalCost
             totalCost = boxedCost.map { Int64($0.int64Value) }
-            isMaintenance = entity.isMaintenance
         }
     }
 

@@ -88,7 +88,6 @@ struct ServicesViewModelTests {
                 totalCost: nil,
                 place: place,
                 comment: nil,
-                isMaintenance: false,
                 items: [],
             )
         )

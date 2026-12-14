@@ -33,7 +33,6 @@ struct ProfileStatsTests {
             totalCost: totalCost.map { KotlinLong(longLong: $0) },
             place: place,
             comment: nil,
-            isMaintenance: false,
         )
     }
 
@@ -358,7 +357,6 @@ struct ProfileViewModelTests {
                 totalCost: totalCost.map { KotlinLong(longLong: $0) },
                 place: place,
                 comment: nil,
-                isMaintenance: false,
                 // The works/parts table params — no default is bridged to
                 // Swift, so the seed passes the empty list explicitly.
                 items: [],

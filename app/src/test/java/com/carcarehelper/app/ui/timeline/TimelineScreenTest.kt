@@ -19,7 +19,6 @@ import com.carcarehelper.app.R
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.entity.OperationCategory
 import com.carcarehelper.app.data.db.entity.OperationItemKind
-import com.carcarehelper.app.data.repository.MaintenanceRepository
 import com.carcarehelper.app.data.repository.OdometerEntryParams
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
@@ -652,7 +651,6 @@ class TimelineScreenTest {
                             vehicleRepository = vehicleRepository,
                             odometerRepository = odometerRepository,
                             operationRepository = operationRepository,
-                            maintenanceRepository = MaintenanceRepository(database.maintenanceDao),
                             oilRepository = OilRepository(database.oilCheckDao, database.oilReminderDao),
                             servicePresetRepository = ServicePresetRepository(database.servicePresetDao()),
                             selectionStore = FakeVehicleSelectionStore(),

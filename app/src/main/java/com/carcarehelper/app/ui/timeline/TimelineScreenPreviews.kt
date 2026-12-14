@@ -24,7 +24,6 @@ private val PREVIEW_VEHICLE =
 
 private val PREVIEW_OPERATIONS =
     listOf(
-        // A «ТО» event: the row carries the type badge.
         OperationEntity(
             id = 1L,
             vehicleId = 1L,
@@ -33,7 +32,6 @@ private val PREVIEW_OPERATIONS =
             category = OperationCategory.MAINTENANCE,
             title = "Oil change",
             totalCost = 4_500,
-            isMaintenance = true,
         ),
         // Same day as the oil change — rendered as a second row in one block.
         OperationEntity(

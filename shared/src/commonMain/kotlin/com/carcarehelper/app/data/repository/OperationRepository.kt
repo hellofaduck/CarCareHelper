@@ -31,12 +31,6 @@ data class OperationParams(
     val totalCost: Long? = null,
     val place: String? = null,
     val comment: String? = null,
-    /**
-     * «ТО»: the record is a scheduled maintenance event. Saving it also
-     * restarts the wear baseline of the vehicle's routine (isRoutineService)
-     * ACTIVE parts — see [saveMaintenance].
-     */
-    val isMaintenance: Boolean = false,
     /** Works/parts table rows; an empty list means the operation has no table. */
     val items: List<OperationItemParams> = emptyList(),
 )
@@ -114,7 +108,6 @@ private fun OperationParams.toEntity() =
         totalCost = totalCost,
         place = place,
         comment = comment,
-        isMaintenance = isMaintenance,
     )
 
 /** The explicit [operationId] wins over the param's placeholder (0 for new rows). */

@@ -61,6 +61,7 @@ class Migration6To7Test {
                     CarCareDatabase.MIGRATION_6_7,
                     CarCareDatabase.MIGRATION_7_8,
                     CarCareDatabase.MIGRATION_8_9,
+                    CarCareDatabase.MIGRATION_9_10,
                 ).allowMainThreadQueries()
                 .build()
         try {

@@ -806,7 +806,6 @@ final class PartsViewModel {
                     totalCost: nil,
                     place: nil,
                     comment: nil,
-                    isMaintenance: false,
                     items: [],
                 ))
                 await recordOdometer(vehicleId: vehicleId, epochDay: epochDay, odometerKm: odometerKm)

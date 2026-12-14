@@ -21,11 +21,6 @@ data class PartParams(
     /** Set once the part came off the car; an edit of an archived part passes them back unchanged. */
     val removedEpochDay: Long? = null,
     val removedKm: Int? = null,
-    /**
-     * «Часть ТО»: the part belongs to the vehicle's standard maintenance
-     * routine, so a «ТО» timeline event restarts its wear baseline.
-     */
-    val isRoutineService: Boolean = false,
 )
 
 /** Thin wrapper over [PartDao]; wear math lives in the domain layer (core/wear). */
@@ -87,5 +82,4 @@ private fun PartParams.toEntity() =
         removedKm = removedKm,
         operationId = operationId,
         notes = notes,
-        isRoutineService = isRoutineService,
     )

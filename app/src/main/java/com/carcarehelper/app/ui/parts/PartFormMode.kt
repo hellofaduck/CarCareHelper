@@ -59,5 +59,4 @@ internal fun PartEntity.toParams(): PartParams =
         notes = notes,
         removedEpochDay = removedEpochDay,
         removedKm = removedKm,
-        isRoutineService = isRoutineService,
     )

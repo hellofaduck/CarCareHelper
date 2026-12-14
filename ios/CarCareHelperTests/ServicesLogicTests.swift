@@ -30,7 +30,6 @@ struct ServicesLogicTests {
             totalCost: nil,
             place: place,
             comment: nil,
-            isMaintenance: false,
         )
     }
 
