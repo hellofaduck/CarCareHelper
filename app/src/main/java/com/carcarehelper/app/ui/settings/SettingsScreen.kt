@@ -43,6 +43,7 @@ import com.carcarehelper.app.data.importing.MyCarImporter
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.notifications.ReminderScheduler
 import com.carcarehelper.app.settings.AppLanguage
+import com.carcarehelper.app.settings.CurrencySetting
 import com.carcarehelper.app.settings.LanguageSettingsController
 import com.carcarehelper.app.settings.ThemeSetting
 import com.carcarehelper.app.settings.VehicleSelectionStore
@@ -75,6 +76,7 @@ data class SettingsCardsState(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val showOdometerChanges: Boolean = true,
     val showTimelineFilters: Boolean = false,
+    val currency: CurrencySetting = CurrencySetting.DEFAULT,
 )
 
 /** Actions the Settings cards can trigger; the defaults are no-ops for previews. */
@@ -96,6 +98,7 @@ internal data class SettingsActions(
     val onSelectLanguage: (AppLanguage) -> Unit = {},
     val onToggleOdometerChanges: (Boolean) -> Unit = {},
     val onToggleTimelineFilters: (Boolean) -> Unit = {},
+    val onSelectCurrency: (CurrencySetting) -> Unit = {},
 )
 
 /**
@@ -131,6 +134,11 @@ internal fun SettingsScreen(
     val appLanguage = languageSettings.language.collectAsStateWithLifecycle().value
     val showOdometerChanges = settingsViewModel.showOdometerChanges.collectAsStateWithLifecycle().value
     val showTimelineFilters = settingsViewModel.showTimelineFilters.collectAsStateWithLifecycle().value
+    // The cost-display currency rides its store directly (no ViewModel seam —
+    // same as the auto-update switch below): display-only, AppShell collects
+    // the same store into the currency composition local.
+    val currencySettingsStore = appContainer().currencySettingsStore
+    val currency = currencySettingsStore.currency.collectAsStateWithLifecycle().value
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     // The update card is always rendered; only the silent startup check is
@@ -152,51 +160,7 @@ internal fun SettingsScreen(
         onUpToDate = { upToDateWhatsNew = upToDateWhatsNewToShow(updateSettingsStore, currentVersion) },
     )
 
-    // text/* rather than text/csv: providers serve legacy exports with odd
-    // mimetypes, and GetContent matches a single type string only.
-    val csvPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) {
-                val stream =
-                    runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
-                settingsViewModel.importFile(stream, ImportFormat.CSV, importPipeline)
-            }
-        }
-
-    // OpenDocument rather than GetContent: providers serve MyCar backups as
-    // application/json, octet-stream or plain text, and GetContent matches a
-    // single mime type only.
-    val jsonPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                val stream =
-                    runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
-                settingsViewModel.importFile(stream, ImportFormat.MY_CAR_JSON, importPipeline)
-            }
-        }
-
-    val backupFolderPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) {
-                // Persist the grant across reboots; providers that do not offer
-                // it keep working for as long as the process lives.
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                    )
-                }
-                settingsViewModel.chooseBackupFolder(uri)
-            }
-        }
-
-    // OpenDocument rather than GetContent: the backup zips are served as
-    // either application/zip or application/octet-stream depending on the
-    // provider, and GetContent matches a single mime type only.
-    val restorePicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            settingsViewModel.startRestore(uri?.toString())
-        }
+    val pickers = rememberSettingsPickers(settingsViewModel, importPipeline)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -220,20 +184,21 @@ internal fun SettingsScreen(
                     language = appLanguage,
                     showOdometerChanges = showOdometerChanges,
                     showTimelineFilters = showTimelineFilters,
+                    currency = currency,
                 ),
             actions =
                 SettingsActions(
-                    onChooseFolder = { backupFolderPicker.launch(null) },
+                    onChooseFolder = pickers.chooseBackupFolder,
                     onBackupNow = settingsViewModel::backupNow,
                     onDisable = {
                         backupState.treeUri?.let { treeUri -> releasePersistedGrant(context, treeUri) }
                         settingsViewModel.disableBackup()
                     },
-                    onRestore = { restorePicker.launch(arrayOf(ZIP_MIME_TYPE, OCTET_STREAM_MIME_TYPE)) },
+                    onRestore = pickers.restoreBackup,
                     onConfirmRestore = { settingsViewModel.decideRestore(true) },
                     onCancelRestore = { settingsViewModel.decideRestore(false) },
-                    onImportCsv = { csvPicker.launch("text/*") },
-                    onImportJson = { jsonPicker.launch(JSON_PICKER_MIME_TYPES) },
+                    onImportCsv = pickers.importCsv,
+                    onImportJson = pickers.importJson,
                     onDismissResult = settingsViewModel::dismissImportResult,
                     onUpdateCheck = { updateController.checkNow() },
                     onToggleAutoUpdate = { enabled ->
@@ -246,6 +211,7 @@ internal fun SettingsScreen(
                     onSelectLanguage = languageSettings::set,
                     onToggleOdometerChanges = { settingsViewModel.updateTimelineSettings(showOdometerChanges = it) },
                     onToggleTimelineFilters = { settingsViewModel.updateTimelineSettings(showTimelineFilters = it) },
+                    onSelectCurrency = currencySettingsStore::set,
                 ),
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         )
@@ -351,6 +317,10 @@ internal fun SettingsContent(
             onToggleOdometerChanges = actions.onToggleOdometerChanges,
             onToggleTimelineFilters = actions.onToggleTimelineFilters,
         )
+        CurrencySection(
+            currency = state.currency,
+            onSelect = actions.onSelectCurrency,
+        )
     }
 
     state.backup.restore.pending?.let { staged ->
@@ -436,6 +406,81 @@ private const val JSON_MIME_TYPE = "application/json"
 private const val TEXT_MIME_TYPE = "text/*"
 
 private val JSON_PICKER_MIME_TYPES = arrayOf(JSON_MIME_TYPE, OCTET_STREAM_MIME_TYPE, TEXT_MIME_TYPE)
+
+/** The Settings tab's storage pickers, grouped (all launch lazily). */
+private data class SettingsPickers(
+    val importCsv: () -> Unit,
+    val importJson: () -> Unit,
+    val chooseBackupFolder: () -> Unit,
+    val restoreBackup: () -> Unit,
+)
+
+/**
+ * The four storage pickers of the Settings tab, moved out of the screen body
+ * to keep it readable: the CSV import target, the MyCar JSON import target,
+ * the backup folder and the restore zip (each with its provider-mimetype
+ * rationale at the registration site).
+ */
+@Composable
+private fun rememberSettingsPickers(
+    settingsViewModel: SettingsViewModel,
+    importPipeline: ImportPipeline,
+): SettingsPickers {
+    val context = LocalContext.current
+
+    // text/* rather than text/csv: providers serve legacy exports with odd
+    // mimetypes, and GetContent matches a single type string only.
+    val csvPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                val stream =
+                    runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+                settingsViewModel.importFile(stream, ImportFormat.CSV, importPipeline)
+            }
+        }
+
+    // OpenDocument rather than GetContent: providers serve MyCar backups as
+    // application/json, octet-stream or plain text, and GetContent matches a
+    // single mime type only.
+    val jsonPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val stream =
+                    runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+                settingsViewModel.importFile(stream, ImportFormat.MY_CAR_JSON, importPipeline)
+            }
+        }
+
+    val backupFolderPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                // Persist the grant across reboots; providers that do not offer
+                // it keep working for as long as the process lives.
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                }
+                settingsViewModel.chooseBackupFolder(uri)
+            }
+        }
+
+    // OpenDocument rather than GetContent: the backup zips are served as
+    // either application/zip or application/octet-stream depending on the
+    // provider, and GetContent matches a single mime type only.
+    val restorePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            settingsViewModel.startRestore(uri?.toString())
+        }
+
+    return SettingsPickers(
+        importCsv = { csvPicker.launch("text/*") },
+        importJson = { jsonPicker.launch(JSON_PICKER_MIME_TYPES) },
+        chooseBackupFolder = { backupFolderPicker.launch(null) },
+        restoreBackup = { restorePicker.launch(arrayOf(ZIP_MIME_TYPE, OCTET_STREAM_MIME_TYPE)) },
+    )
+}
 
 /**
  * The app-scoped Settings ViewModel over the injected seams; the theme/timeline

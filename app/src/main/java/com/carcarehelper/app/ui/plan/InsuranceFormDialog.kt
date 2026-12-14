@@ -44,6 +44,7 @@ import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.ui.parts.DeleteConfirmDialog
 import com.carcarehelper.app.ui.profile.AttachmentThumb
 import com.carcarehelper.app.ui.profile.AttachmentViewerDialog
+import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 
 /**
@@ -112,7 +113,7 @@ internal fun InsuranceFormDialog(
                         form.costText = it
                         form.issue = null
                     },
-                    label = { Text(stringResource(R.string.insurance_field_cost)) },
+                    label = { Text(stringResource(R.string.insurance_field_cost, LocalCurrencySymbol.current)) },
                     isError = form.issue == InsuranceFormIssue.COST_INVALID,
                     supportingText =
                         if (form.issue == InsuranceFormIssue.COST_INVALID) {

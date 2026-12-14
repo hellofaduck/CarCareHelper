@@ -1,7 +1,10 @@
 package com.carcarehelper.app.ui.timeline
 
 import android.content.res.Resources
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.carcarehelper.app.R
+import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -13,6 +16,15 @@ internal fun formatNumber(value: Long): String = NumberFormat.getIntegerInstance
 
 /** See [formatNumber]. */
 internal fun formatNumber(value: Int): String = formatNumber(value.toLong())
+
+/**
+ * A stored cost as "4 500 ₽" / "4,500 €": grouped amount + the currency
+ * symbol selected in Settings ([com.carcarehelper.app.ui.shell.LocalCurrencySymbol]).
+ * Display-only — the amount is never converted.
+ */
+@Composable
+internal fun costText(amount: Long): String =
+    stringResource(R.string.cost_amount_fmt, formatNumber(amount), LocalCurrencySymbol.current)
 
 /** Formats an epoch day as a medium localized date (Oct 3, 2024). */
 internal fun formatEpochDay(epochDay: Long): String =

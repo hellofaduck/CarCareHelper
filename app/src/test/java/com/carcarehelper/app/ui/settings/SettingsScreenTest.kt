@@ -15,6 +15,7 @@ import com.carcarehelper.app.CarCareApp
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.settings.CurrencySetting
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
 import com.carcarehelper.app.settings.ThemeSetting
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
@@ -105,6 +106,29 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Show odometer changes").assertIsOff()
     }
 
+    @Test
+    fun pickingCurrency_onFullSettingsScreen_updatesContainerStore() {
+        seedVehicle()
+        setSettingsContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText(CURRENCY_RUB_LABEL).fetchSemanticsNodes().isNotEmpty()
+        }
+        // The card sits at the very bottom of the scrollable column: scroll
+        // the read-only field itself into view, then open the picker and
+        // choose EUR (unique while the menu is open — the field still shows
+        // the old "RUB ₽" and the menu repeats it, but not "EUR €").
+        composeRule.onNodeWithText(CURRENCY_RUB_LABEL).performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("EUR €").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("EUR €").performClick()
+
+        val containerStore = (RuntimeEnvironment.getApplication() as CarCareApp).container.currencySettingsStore
+        assertEquals(CurrencySetting.EUR, containerStore.currency.value)
+        composeRule.onNodeWithText("EUR €").assertIsDisplayed()
+    }
+
     private fun setSettingsContent() {
         composeRule.setContent {
             CarCareHelperTheme {
@@ -125,5 +149,8 @@ class SettingsScreenTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 10_000L
+
+        /** The default picker value — the invariant "code symbol" pair. */
+        const val CURRENCY_RUB_LABEL = "RUB ₽"
     }
 }

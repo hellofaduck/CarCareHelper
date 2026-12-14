@@ -16,6 +16,12 @@ struct VehicleStatsView: View {
     @State private var showingOilCheckDialog = false
     @Environment(\.dismiss) private var dismiss
 
+    /// The currency the stat values render with — the live-@AppStorage read
+    /// (CurrencyChoice.storageKey) that makes a Settings pick re-render this
+    /// screen; TimelineFormatters.cost re-reads the stored choice at body
+    /// evaluation. Display-only: amounts are never converted.
+    @AppStorage(CurrencyChoice.storageKey) private var currencyCode: String = CurrencyChoice.defaultValue.rawValue
+
     init(dependencies: AppDependencies, vehicleId: Int64) {
         _model = State(initialValue: ProfileViewModel(dependencies: dependencies, vehicleId: vehicleId))
     }
@@ -90,7 +96,7 @@ struct VehicleStatsView: View {
         Section {
             StatRow(
                 label: TimelineFormatters.localizedLabel("vehicle_stats_total"),
-                value: TimelineFormatters.rubles(model.stats.totalCost),
+                value: TimelineFormatters.cost(model.stats.totalCost),
                 isHeadline: true,
             )
             if let mileage = model.stats.mileageLoggedKm {
@@ -117,7 +123,7 @@ struct VehicleStatsView: View {
             ForEach(model.stats.topCategories, id: \.name) { row in
                 StatRow(
                     label: categoryLabel(row.name),
-                    value: TimelineFormatters.rubles(row.total),
+                    value: TimelineFormatters.cost(row.total),
                 )
             }
         } header: {
@@ -130,7 +136,7 @@ struct VehicleStatsView: View {
             ForEach(model.stats.topPlaces, id: \.name) { row in
                 StatRow(
                     label: row.name,
-                    value: TimelineFormatters.rubles(row.total),
+                    value: TimelineFormatters.cost(row.total),
                 )
             }
         } header: {
@@ -159,7 +165,7 @@ struct VehicleStatsView: View {
     private func yearValue(_ row: YearStatRow) -> String {
         var parts: [String] = []
         if let cost = row.cost {
-            parts.append(TimelineFormatters.rubles(cost))
+            parts.append(TimelineFormatters.cost(cost))
         }
         if let km = row.km {
             parts.append(TimelineFormatters.kilometers(km))

@@ -9,4 +9,8 @@
 
     <!-- Timeline card (Settings tab); the card title reuses timeline_title -->
     <string name="settings_show_odometer_changes">Show odometer changes</string>
+
+    <!-- Currency card (Settings tab): display-only symbol for stored costs -->
+    <string name="settings_currency">Currency</string>
+    <string name="settings_currency_summary">Symbol shown next to costs. Stored amounts are not converted.</string>
 </resources>

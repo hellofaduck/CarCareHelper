@@ -132,3 +132,66 @@ enum TimelineSettingsKeys {
     /// Android `DEFAULT_SHOW_FILTERS = false` (TimelineSettingsStore.kt:65).
     static let defaultShowTimelineFilters = false
 }
+
+/// The currency whose symbol cost displays render — the Swift mirror of
+/// Android's `CurrencySetting` (settings/CurrencySetting.kt). DISPLAY ONLY:
+/// stored amounts are the plain Int64s the user typed, and a pick never
+/// converts or rewrites them; the rendered symbol is the whole change (the
+/// app is local-only — no rates, no network, ever). Raw values are the ISO
+/// codes persisted under `storageKey`; codes and symbols are invariant data
+/// (like the language endonyms), so no catalog strings participate. Pure
+/// mapping enum (like `ThemeChoice`): no UserDefaults access in the members —
+/// the one storage read is the explicit `stored` helper, and the views own
+/// their live updates via @AppStorage on the same key.
+enum CurrencyChoice: String, CaseIterable {
+    /// The @AppStorage key both ends use: SettingsTabView writes it, the cost
+    /// displays read it — same pattern as ThemeChoice.storageKey. The value
+    /// matches Android's SharedPreferences key.
+    static let storageKey = "currency_code"
+
+    /// What ships and what an absent or unknown stored code falls back to —
+    /// existing users see zero change (Android `CurrencySetting.DEFAULT`).
+    static let defaultValue: CurrencyChoice = .ruble
+
+    case ruble = "RUB"
+    case usd = "USD"
+    case eur = "EUR"
+    case kzt = "KZT"
+    case uah = "UAH"
+    case gbp = "GBP"
+    case `try` = "TRY"
+    case pln = "PLN"
+    case cny = "CNY"
+
+    /// The symbol rendered next to costs (Android `CurrencySetting.symbol`).
+    var symbol: String {
+        switch self {
+        case .ruble: return "₽"
+        case .usd: return "$"
+        case .eur: return "€"
+        case .kzt: return "₸"
+        case .uah: return "₴"
+        case .gbp: return "£"
+        case .try: return "₺"
+        case .pln: return "zł"
+        case .cny: return "¥"
+        }
+    }
+
+    /// "RUB ₽" — the picker and summary label; invariant data, verbatim text.
+    var pickerLabel: String {
+        "\(rawValue) \(symbol)"
+    }
+
+    /// The choice currently stored in `UserDefaults.standard`, falling back to
+    /// [defaultValue] for an absent or unknown code (the mirror of
+    /// `SharedPrefsCurrencySettingsStore.readCurrency`). Formatters call this
+    /// at body-evaluation time; the re-render trigger is each view's own
+    /// @AppStorage on [storageKey].
+    static var stored: CurrencyChoice {
+        guard let raw = UserDefaults.standard.string(forKey: storageKey) else {
+            return defaultValue
+        }
+        return CurrencyChoice(rawValue: raw) ?? defaultValue
+    }
+}

@@ -75,7 +75,7 @@
     <string name="insurance_field_end_date">Дата окончания (ГГГГ-ММ-ДД)</string>
     <string name="insurance_field_end_date_empty">Введите дату окончания</string>
     <string name="insurance_field_dates_invalid">Начало не позже окончания</string>
-    <string name="insurance_field_cost">Стоимость ₽</string>
+    <string name="insurance_field_cost">Стоимость %1$s</string>
     <string name="insurance_valid_until">до %1$s</string>
     <string name="insurance_documents">Документы</string>
     <string name="insurance_attach_photo">Прикрепить фото</string>

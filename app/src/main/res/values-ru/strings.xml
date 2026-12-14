@@ -26,7 +26,7 @@
     <string name="timeline_odometer_label">Текущий пробег</string>
     <string name="timeline_no_odometer">Показаний пока нет</string>
     <string name="unit_km">%1$s км</string>
-    <string name="cost_rub">%1$s ₽</string>
+    <string name="cost_amount_fmt">%1$s %2$s</string>
     <string name="timeline_no_operations">Записей пока нет</string>
     <string name="timeline_no_operations_hint">Здесь появятся записи об обслуживании и ремонте.</string>
     <string name="timeline_hero_title">Пробег</string>

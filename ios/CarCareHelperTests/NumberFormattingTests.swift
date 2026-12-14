@@ -48,12 +48,20 @@ struct NumberFormattingTests {
         #expect(!ru.contains(","))
     }
 
-    @Test("rubles: en comma vs ru space before the ₽ sign")
-    func rublesFollowExplicitLocale() {
-        let en = TimelineFormatters.rubles(43_730, locale: Self.en)
-        let ru = TimelineFormatters.rubles(43_730, locale: Self.ru)
+    @Test("cost: en comma vs ru space before the ₽ sign")
+    func costFollowsExplicitLocale() {
+        let en = TimelineFormatters.cost(43_730, symbol: CurrencyChoice.ruble.symbol, locale: Self.en)
+        let ru = TimelineFormatters.cost(43_730, symbol: CurrencyChoice.ruble.symbol, locale: Self.ru)
         #expect(en == "43,730 ₽")
         #expect(ru == "43\u{00A0}730 ₽" || ru == "43\u{202F}730 ₽")
+    }
+
+    @Test("cost: the chosen currency's symbol is appended verbatim, grouping unchanged")
+    func costAppendsTheSelectedSymbol() {
+        #expect(TimelineFormatters.cost(43_730, symbol: CurrencyChoice.eur.symbol, locale: Self.en) == "43,730 €")
+        #expect(TimelineFormatters.cost(43_730, symbol: CurrencyChoice.pln.symbol, locale: Self.en) == "43,730 zł")
+        let ru = TimelineFormatters.cost(43_730, symbol: CurrencyChoice.usd.symbol, locale: Self.ru)
+        #expect(ru.hasSuffix(" $"))
     }
 
     @Test("AppNumberLocale.current resolves to a locale the app serves")

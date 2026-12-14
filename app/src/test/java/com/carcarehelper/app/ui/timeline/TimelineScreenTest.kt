@@ -264,7 +264,8 @@ class TimelineScreenTest {
         // the day total appear exactly once, in the block header.
         val dateText = formatEpochDay(day.toEpochDay())
         assertEquals(1, composeRule.onAllNodesWithText(dateText).fetchSemanticsNodes().size)
-        val dayTotalText = applicationContext.getString(R.string.cost_rub, formatNumber(6_500))
+        val dayTotalText =
+            applicationContext.getString(R.string.cost_amount_fmt, formatNumber(6_500), CURRENCY_RUB_SYMBOL)
         assertEquals(1, composeRule.onAllNodesWithText(dayTotalText).fetchSemanticsNodes().size)
     }
 
@@ -613,8 +614,9 @@ class TimelineScreenTest {
     private val applicationContext: Context
         get() = RuntimeEnvironment.getApplication()
 
-    /** A section's running sum as the table renders it. */
-    private fun sectionSumOf(cost: Long): String = applicationContext.getString(R.string.cost_rub, formatNumber(cost))
+    /** A section's running sum as the table renders it (the shipped ₽ symbol). */
+    private fun sectionSumOf(cost: Long): String =
+        applicationContext.getString(R.string.cost_amount_fmt, formatNumber(cost), CURRENCY_RUB_SYMBOL)
 
     private fun openUpdateOdometerDialog() {
         // The hero is titled «Пробег»/«Mileage» — the car's own name lives in
@@ -694,5 +696,8 @@ class TimelineScreenTest {
          * flight, and 10s proved too tight for it exactly here.
          */
         const val WRITE_TIMEOUT_MILLIS = 30_000L
+
+        /** The shipped currency symbol — the tests render the default. */
+        const val CURRENCY_RUB_SYMBOL = "₽"
     }
 }

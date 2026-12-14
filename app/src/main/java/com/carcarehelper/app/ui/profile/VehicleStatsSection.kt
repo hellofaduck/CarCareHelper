@@ -16,6 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.carcarehelper.app.R
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
+import com.carcarehelper.app.ui.timeline.costText
 import com.carcarehelper.app.ui.timeline.formatNumber
 
 /**
@@ -43,7 +44,7 @@ internal fun VehicleStatsSection(
             }
             StatRow(
                 label = stringResource(R.string.vehicle_stats_total),
-                value = stringResource(R.string.cost_rub, formatNumber(stats.totalCost)),
+                value = costText(stats.totalCost),
                 isHeadline = true,
             )
             stats.mileageLoggedKm?.let { mileageKm ->
@@ -124,7 +125,7 @@ private fun StatsSubHeader(text: String) {
 }
 
 @Composable
-private fun formatCost(total: Long): String = stringResource(R.string.cost_rub, formatNumber(total))
+private fun formatCost(total: Long): String = costText(total)
 
 /** Maps a stored operation category name to its localized label. */
 @Composable

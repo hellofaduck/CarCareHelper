@@ -75,7 +75,7 @@
     <string name="insurance_field_end_date">End date (YYYY-MM-DD)</string>
     <string name="insurance_field_end_date_empty">Enter the end date</string>
     <string name="insurance_field_dates_invalid">Start must not be after end</string>
-    <string name="insurance_field_cost">Cost ₽</string>
+    <string name="insurance_field_cost">Cost %1$s</string>
     <string name="insurance_valid_until">until %1$s</string>
     <string name="insurance_documents">Documents</string>
     <string name="insurance_attach_photo">Attach photo</string>

@@ -34,8 +34,10 @@ import com.carcarehelper.app.notifications.ReminderCoordinator
 import com.carcarehelper.app.notifications.ReminderCoordinatorDeps
 import com.carcarehelper.app.notifications.ReminderScheduler
 import com.carcarehelper.app.settings.AppCompatLocaleApplier
+import com.carcarehelper.app.settings.CurrencySettingsStore
 import com.carcarehelper.app.settings.LocaleApplier
 import com.carcarehelper.app.settings.OilProposalDismissalStore
+import com.carcarehelper.app.settings.SharedPrefsCurrencySettingsStore
 import com.carcarehelper.app.settings.SharedPrefsOilProposalDismissalStore
 import com.carcarehelper.app.settings.SharedPrefsThemeSettingsStore
 import com.carcarehelper.app.settings.SharedPrefsTimelineSettingsStore
@@ -167,6 +169,13 @@ class AppContainer(
 
     /** Whether the Timeline shows standalone odometer readings as rows (on by default). */
     val timelineSettingsStore: TimelineSettingsStore by lazy { SharedPrefsTimelineSettingsStore(appContext) }
+
+    /**
+     * The currency symbol shown next to stored costs (display-only — amounts
+     * are never converted); AppShell collects it into the currency composition
+     * local.
+     */
+    val currencySettingsStore: CurrencySettingsStore by lazy { SharedPrefsCurrencySettingsStore(appContext) }
 
     /** Dismissed oil-change proposal windows per vehicle. */
     val oilProposalDismissalStore: OilProposalDismissalStore by lazy {

@@ -301,6 +301,13 @@ struct InsuranceFormView: View {
     private let onDelete: (() -> Void)?
     @State private var deleteConfirmPresented = false
 
+    /// The currency symbol the cost field's label renders — the live
+    /// @AppStorage read (CurrencyChoice.storageKey) so a Settings pick
+    /// re-renders the label; the value itself is display-only, never
+    /// converted (mirror of Android's composition-local in
+    /// InsuranceFormDialog.kt).
+    @AppStorage(CurrencyChoice.storageKey) private var currencyCode: String = CurrencyChoice.defaultValue.rawValue
+
     /// The manual-DI container — the sheet's ephemeral attachment model
     /// resolves the repositories against the same container the tabs use.
     /// Always injected in production (every presenting tree carries it).
@@ -384,7 +391,10 @@ struct InsuranceFormView: View {
                     }
                 }
                 Section {
-                    TextField("insurance_field_cost", text: $state.costText)
+                    TextField(
+                        PartsFormatters.format("insurance_field_cost", CurrencyChoice.stored.symbol),
+                        text: $state.costText,
+                    )
                         // Android KeyboardOptions(Number).
                         .keyboardType(.numberPad)
                         .onChange(of: state.costText) { _, _ in state.costError = false }

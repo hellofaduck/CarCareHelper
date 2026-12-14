@@ -21,6 +21,12 @@ struct TimelineTabView: View {
     @AppStorage(TimelineSettingsKeys.showTimelineFilters) private var showFilters =
         TimelineSettingsKeys.defaultShowTimelineFilters
 
+    /// The currency the day totals render with — the same live-@AppStorage
+    /// pattern (CurrencyChoice.storageKey): a Settings pick re-renders the
+    /// feed, and TimelineFormatters.cost re-reads the stored choice at body
+    /// evaluation (display-only, amounts are never converted).
+    @AppStorage(CurrencyChoice.storageKey) private var currencyCode: String = CurrencyChoice.defaultValue.rawValue
+
     /// The vehicle screens opened from the header's icon buttons (Android
     /// VehicleSwitcherBar's trailing affordances, shown over this tab).
     @State private var showingStats = false
@@ -329,7 +335,7 @@ struct TimelineTabView: View {
                 Text(TimelineFormatters.dayText(group.epochDay))
                 Spacer()
                 if let total = group.totalCost {
-                    Text(verbatim: TimelineFormatters.rubles(total))
+                    Text(verbatim: TimelineFormatters.cost(total))
                 }
             }
             .font(.footnote)
@@ -344,6 +350,11 @@ struct TimelineTabView: View {
 /// or a standalone odometer reading. Unary by design — one view per List row.
 struct TimelineFeedRow: View {
     let row: TimelineRow
+
+    /// Owns the currency @AppStorage read so a Settings pick re-renders the
+    /// row's cost segment live (the formatter itself reads storage at body
+    /// evaluation — see TimelineFormatters.cost).
+    @AppStorage(CurrencyChoice.storageKey) private var currencyCode: String = CurrencyChoice.defaultValue.rawValue
 
     var body: some View {
         switch row {
@@ -387,7 +398,7 @@ struct TimelineFeedRow: View {
             segments.append(TimelineFormatters.kilometers(km))
         }
         if let cost = operation.totalCost {
-            segments.append(TimelineFormatters.rubles(cost))
+            segments.append(TimelineFormatters.cost(cost))
         }
         return segments.joined(separator: " · ")
     }
@@ -460,18 +471,26 @@ enum TimelineFormatters {
         return date.formatted(style)
     }
 
-    /// Cost as a literal "\(n) ₽" — on purpose, NOT the `cost_rub` key: the
-    /// catalog still carries the raw Android `%1$s` placeholder, which is not
-    /// a valid NSString format (gen-xcstrings converts specifiers in a later
-    /// phase). ₽ is invariant across the app's two locales. Grouping follows
-    /// the app UI language, not the device region (AppNumberLocale).
-    static func rubles(_ cost: Int64, locale: Locale = AppNumberLocale.current) -> String {
-        "\(cost.formatted(.number.grouping(.automatic).locale(locale))) ₽"
+    /// Cost as a literal "\(n) <symbol>" — on purpose, NOT the
+    /// `cost_amount_fmt` key: the catalog still carries the raw Android
+    /// `%1$s`/`%2$s` placeholders, which are not valid NSString formats until
+    /// gen-xcstrings converts them (and the symbol rides `CurrencyChoice`
+    /// storage, not the catalog). The symbol is the currency selected in
+    /// Settings (`CurrencyChoice.stored`, default ₽) — display-only, the
+    /// amount is never converted. Grouping follows the app UI language, not
+    /// the device region (AppNumberLocale); pass an explicit `symbol` to pin
+    /// one (tests).
+    static func cost(
+        _ cost: Int64,
+        symbol: String? = nil,
+        locale: Locale = AppNumberLocale.current,
+    ) -> String {
+        "\(cost.formatted(.number.grouping(.automatic).locale(locale))) \(symbol ?? CurrencyChoice.stored.symbol)"
     }
 
     /// "42 000 км" / "42,000 km" (the `unit_km` key has the same
-    /// unconverted-placeholder problem as `cost_rub`). Grouping follows the
-    /// passed locale — by default the app UI language (AppNumberLocale) —
+    /// unconverted-placeholder problem as `cost_amount_fmt`). Grouping follows
+    /// the passed locale — by default the app UI language (AppNumberLocale) —
     /// while the unit itself is requested `.asProvided`.
     static func kilometers(_ km: Int32, locale: Locale = AppNumberLocale.current) -> String {
         Measurement<UnitLength>(value: Double(km), unit: .kilometers)

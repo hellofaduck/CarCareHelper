@@ -122,9 +122,9 @@
     <string name="timeline_hero_edit_odometer">Update mileage</string>
     <string name="timeline_update_odometer_title">Update mileage</string>
     <string name="field_operation_details">Works and parts (optional)</string>
-    <string name="field_parts_cost">Parts cost, ₽ (optional)</string>
-    <string name="field_labor_cost">Labor cost, ₽ (optional)</string>
-    <string name="field_total_cost">Total, ₽</string>
+    <string name="field_parts_cost">Parts cost, %1$s (optional)</string>
+    <string name="field_labor_cost">Labor cost, %1$s (optional)</string>
+    <string name="field_total_cost">Total, %1$s</string>
     <string name="total_cost_auto">Calculated automatically</string>
     <string name="field_place">Place (optional)</string>
     <string name="field_comment">Comment (optional)</string>
@@ -141,7 +141,7 @@
     <string name="operation_section_parts">Parts</string>
     <string name="operation_table_add_work">Add work</string>
     <string name="operation_table_add_part">Add part</string>
-    <string name="operation_item_cost">Cost, ₽</string>
+    <string name="operation_item_cost">Cost, %1$s</string>
     <string name="operation_table_delete_row_cd">Delete row</string>
 
     <!-- Deletion (shared by every entity's confirm dialog; defined once here) -->

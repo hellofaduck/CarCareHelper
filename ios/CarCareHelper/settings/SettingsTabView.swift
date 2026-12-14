@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// The Settings tab: the app-scoped cards — Appearance (theme picker),
-/// Language (picker + restart hint), Timeline (the two feed toggles), Backup
-/// (v1: manual database export through the system file exporter) and Data
-/// (legacy import: CSV + MyCar JSON from user-picked local files) — the iOS
-/// counterpart of Android's SettingsScreen. The tab reads the manual DI
-/// container from the environment; the app-wide state (the theme, the
-/// timeline toggles) still rides @AppStorage.
+/// Language (picker + restart hint), Timeline (the two feed toggles),
+/// Currency (the cost-display symbol picker), Backup (v1: manual database
+/// export through the system file exporter) and Data (legacy import: CSV +
+/// MyCar JSON from user-picked local files) — the iOS counterpart of
+/// Android's SettingsScreen. The tab reads the manual DI container from the
+/// environment; the app-wide state (the theme, the timeline toggles, the
+/// currency) still rides @AppStorage.
 struct SettingsTabView: View {
     /// Manual DI container (injected at the root by RootView); handed to the
     /// import section, whose pipelines write through its repositories.
@@ -23,6 +24,11 @@ struct SettingsTabView: View {
         TimelineSettingsKeys.defaultShowOdometerChanges
     @AppStorage(TimelineSettingsKeys.showTimelineFilters) private var showTimelineFilters =
         TimelineSettingsKeys.defaultShowTimelineFilters
+
+    /// The cost-display currency (CurrencyChoice.storageKey): the Timeline
+    /// and stats screens wrap the same key, so a pick re-renders their costs
+    /// live — the CurrencySettingsStore loop (CurrencySetting.kt).
+    @AppStorage(CurrencyChoice.storageKey) private var currencyChoice = CurrencyChoice.defaultValue
 
     /// The language shown as selected. The persisted truth is the
     /// AppleLanguages user-default, read back per launch in init — this
@@ -55,6 +61,7 @@ struct SettingsTabView: View {
                 appearanceSection
                 languageSection
                 timelineSection
+                currencySection
                 // Android's SettingsScreen stacks Import right after Backup
                 // (before Appearance); iOS keeps that pairing — Backup then
                 // Data — after Timeline per the port's fixed order.
@@ -122,6 +129,26 @@ struct SettingsTabView: View {
             Toggle("settings_show_timeline_filters", isOn: $showTimelineFilters)
         } header: {
             Text("timeline_title")
+        }
+    }
+
+    /// The Currency card right after the Timeline card, where Android stacks
+    /// CurrencySection (SettingsScreen.kt:348-355). Display-only: the picker
+    /// changes the SYMBOL of stored costs, never the amounts — the footer
+    /// states it. The options render their invariant "code symbol" pairs
+    /// (CurrencyChoice.pickerLabel — no catalog strings, like the language
+    /// endonyms' non-System options).
+    private var currencySection: some View {
+        Section {
+            Picker("settings_currency", selection: $currencyChoice) {
+                ForEach(CurrencyChoice.allCases, id: \.self) { choice in
+                    Text(verbatim: choice.pickerLabel).tag(choice)
+                }
+            }
+        } header: {
+            Text("settings_currency")
+        } footer: {
+            Text("settings_currency_summary")
         }
     }
 

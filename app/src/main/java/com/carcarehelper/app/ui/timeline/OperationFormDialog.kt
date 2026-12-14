@@ -45,6 +45,7 @@ import com.carcarehelper.app.ui.parts.DateField
 import com.carcarehelper.app.ui.parts.DeleteConfirmDialog
 import com.carcarehelper.app.ui.parts.NumberField
 import com.carcarehelper.app.ui.parts.RoutineServiceCheck
+import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
 
 /**
  * Add/edit operation form shown as a full-screen dialog (a plain AlertDialog
@@ -242,7 +243,7 @@ private fun OperationFormFields(
         NumberField(
             value = derivedTotal?.toString() ?: state.totalCostText,
             onValueChange = { state.totalCostText = it },
-            label = stringResource(R.string.field_total_cost),
+            label = stringResource(R.string.field_total_cost, LocalCurrencySymbol.current),
             modifier = Modifier.fillMaxWidth(),
         )
         if (derivedTotal != null) {

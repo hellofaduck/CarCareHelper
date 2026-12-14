@@ -130,9 +130,9 @@
     <string name="timeline_hero_edit_odometer">Обновить пробег</string>
     <string name="timeline_update_odometer_title">Обновить пробег</string>
     <string name="field_operation_details">Работы и запчасти (необязательно)</string>
-    <string name="field_parts_cost">Стоимость запчастей, ₽ (необязательно)</string>
-    <string name="field_labor_cost">Стоимость работ, ₽ (необязательно)</string>
-    <string name="field_total_cost">Итого, ₽</string>
+    <string name="field_parts_cost">Стоимость запчастей, %1$s (необязательно)</string>
+    <string name="field_labor_cost">Стоимость работ, %1$s (необязательно)</string>
+    <string name="field_total_cost">Итого, %1$s</string>
     <string name="total_cost_auto">Рассчитано автоматически</string>
     <string name="field_place">Место (необязательно)</string>
     <string name="field_comment">Комментарий (необязательно)</string>
@@ -149,7 +149,7 @@
     <string name="operation_section_parts">Детали</string>
     <string name="operation_table_add_work">Добавить работу</string>
     <string name="operation_table_add_part">Добавить деталь</string>
-    <string name="operation_item_cost">Цена, ₽</string>
+    <string name="operation_item_cost">Цена, %1$s</string>
     <string name="operation_table_delete_row_cd">Удалить строку</string>
 
     <!-- Удаление (общее для подтверждений всех сущностей; определено один раз здесь) -->

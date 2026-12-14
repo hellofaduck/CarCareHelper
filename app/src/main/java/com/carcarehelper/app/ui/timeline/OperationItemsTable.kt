@@ -29,11 +29,12 @@ import androidx.compose.ui.unit.dp
 import com.carcarehelper.app.R
 import com.carcarehelper.app.data.db.entity.OperationItemKind
 import com.carcarehelper.app.ui.parts.NumberField
+import com.carcarehelper.app.ui.shell.LocalCurrencySymbol
 
 /** Placeholder for a table sum that has no costs behind it. */
 private const val NO_COST_DASH = "—"
 
-/** Width of a table row's cost cell; enough for the short "Cost, ₽" label. */
+/** Width of a table row's cost cell; enough for the "Cost, <symbol>" label. */
 private val COST_CELL_WIDTH = 120.dp
 
 /**
@@ -89,7 +90,7 @@ private fun OperationItemsSection(
             Text(text = title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.weight(1f))
             Text(
-                text = sum?.let { cost -> stringResource(R.string.cost_rub, formatNumber(cost)) } ?: NO_COST_DASH,
+                text = sum?.let { cost -> costText(cost) } ?: NO_COST_DASH,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -127,7 +128,7 @@ private fun OperationItemRowFields(
         NumberField(
             value = row.costText,
             onValueChange = { row.costText = it },
-            label = stringResource(R.string.operation_item_cost),
+            label = stringResource(R.string.operation_item_cost, LocalCurrencySymbol.current),
             modifier =
                 Modifier
                     .padding(start = 8.dp)
@@ -207,13 +208,13 @@ internal fun OperationCostSection(
                 NumberField(
                     value = state.partsCostText,
                     onValueChange = { state.partsCostText = it },
-                    label = stringResource(R.string.field_parts_cost),
+                    label = stringResource(R.string.field_parts_cost, LocalCurrencySymbol.current),
                     modifier = Modifier.weight(1f),
                 )
                 NumberField(
                     value = state.laborCostText,
                     onValueChange = { state.laborCostText = it },
-                    label = stringResource(R.string.field_labor_cost),
+                    label = stringResource(R.string.field_labor_cost, LocalCurrencySymbol.current),
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -26,7 +26,7 @@
     <string name="timeline_odometer_label">Current odometer</string>
     <string name="timeline_no_odometer">No readings yet</string>
     <string name="unit_km">%1$s km</string>
-    <string name="cost_rub">%1$s ₽</string>
+    <string name="cost_amount_fmt">%1$s %2$s</string>
     <string name="timeline_no_operations">No records yet</string>
     <string name="timeline_no_operations_hint">Maintenance and repair entries will appear here.</string>
     <string name="timeline_hero_title">Mileage</string>

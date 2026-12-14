@@ -9,6 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,8 @@ import com.carcarehelper.app.data.repository.OperationRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.settings.CurrencySetting
+import com.carcarehelper.app.settings.CurrencySettingsStore
 import com.carcarehelper.app.settings.TimelineSettingsStore
 import com.carcarehelper.app.settings.VehicleSelectionStore
 import com.carcarehelper.app.settings.resolveSelection
@@ -69,6 +72,7 @@ import java.time.LocalDate
 fun AppShell(
     dependencies: TimelineDependencies = rememberDefaultTimelineDependencies(),
     timelineSettingsStore: TimelineSettingsStore = defaultAppContainer().timelineSettingsStore,
+    currencySettingsStore: CurrencySettingsStore = defaultAppContainer().currencySettingsStore,
 ) {
     val vehicleRepository = dependencies.vehicleRepository
     val odometerRepository = dependencies.odometerRepository
@@ -79,6 +83,11 @@ fun AppShell(
     val selectionStore = dependencies.selectionStore
     val topLevelBackStack = remember { TopLevelBackStack<Any>(TopLevelRoute.Timeline) }
     val scope = rememberCoroutineScope()
+
+    // The currency symbol every cost display formats with (display-only —
+    // amounts are never converted); the Settings card persists through the
+    // same store, so a pick re-renders every cost live.
+    val currency by currencySettingsStore.currency.collectAsStateWithLifecycle()
 
     // Null until the first database emission — keeps the switcher from
     // flashing the "no car" fallback during startup.
@@ -92,113 +101,137 @@ fun AppShell(
     var showProfile by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
 
-    // «What's new» after an update: hosted at the shell root so it overlays
-    // every tab; the store is read once per composition (see [WhatsNewGate]).
-    WhatsNewGate(updateSettingsStore = defaultAppContainer().updateSettingsStore)
+    CompositionLocalProvider(LocalCurrencySymbol provides currency.symbol) {
+        // «What's new» after an update: hosted at the shell root so it overlays
+        // every tab; the store is read once per composition (see [WhatsNewGate]).
+        WhatsNewGate(updateSettingsStore = defaultAppContainer().updateSettingsStore)
 
-    if (showAddDialog) {
-        AddVehicleDialog(
-            onDismiss = { showAddDialog = false },
-            onConfirm = { name, make, model ->
-                showAddDialog = false
-                scope.launch {
-                    val newId =
-                        vehicleRepository.save(
-                            VehicleParams(
-                                name = name,
-                                make = make,
-                                model = model,
-                                createdAtEpochDay = LocalDate.now().toEpochDay(),
-                            ),
-                        )
-                    selectionStore.setSelectedVehicleId(newId)
-                }
-            },
-        )
-    }
-
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            VehicleSwitcherBar(
-                vehicles = vehicles,
-                selected = selectedVehicle,
-                actions =
-                    VehicleSwitcherActions(
-                        onSelect = { selectionStore.setSelectedVehicleId(it) },
-                        onOpenStats = { showStats = true },
-                        onEditProfile = { showProfile = true },
-                        onAddVehicle = { showAddDialog = true },
-                    ),
+        if (showAddDialog) {
+            AddVehicleDialog(
+                onDismiss = { showAddDialog = false },
+                onConfirm = { name, make, model ->
+                    showAddDialog = false
+                    scope.launch {
+                        val newId =
+                            vehicleRepository.save(
+                                VehicleParams(
+                                    name = name,
+                                    make = make,
+                                    model = model,
+                                    createdAtEpochDay = LocalDate.now().toEpochDay(),
+                                ),
+                            )
+                        selectionStore.setSelectedVehicleId(newId)
+                    }
+                },
             )
-        },
-        bottomBar = {
-            NavigationBar {
-                TOP_LEVEL_ROUTES.forEach { route ->
-                    NavigationBarItem(
-                        selected = route == topLevelBackStack.topLevelKey,
-                        onClick = { topLevelBackStack.addTopLevel(route) },
-                        icon = { Icon(imageVector = route.icon, contentDescription = null) },
-                        label = { Text(stringResource(route.labelRes)) },
-                    )
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavDisplay(
-            backStack = topLevelBackStack.backStack,
-            onBack = { topLevelBackStack.removeLast() },
-            modifier = Modifier.padding(innerPadding),
-            entryProvider =
-                entryProvider {
-                    entry<TopLevelRoute.Timeline> {
-                        TimelineScreen(
-                            dependencies = dependencies,
-                            timelineSettingsStore = timelineSettingsStore,
+        }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                VehicleSwitcherBar(
+                    vehicles = vehicles,
+                    selected = selectedVehicle,
+                    actions =
+                        VehicleSwitcherActions(
+                            onSelect = { selectionStore.setSelectedVehicleId(it) },
+                            onOpenStats = { showStats = true },
+                            onEditProfile = { showProfile = true },
+                            onAddVehicle = { showAddDialog = true },
+                        ),
+                )
+            },
+            bottomBar = {
+                NavigationBar {
+                    TOP_LEVEL_ROUTES.forEach { route ->
+                        NavigationBarItem(
+                            selected = route == topLevelBackStack.topLevelKey,
+                            onClick = { topLevelBackStack.addTopLevel(route) },
+                            icon = { Icon(imageVector = route.icon, contentDescription = null) },
+                            label = { Text(stringResource(route.labelRes)) },
                         )
                     }
-                    entry<TopLevelRoute.Parts> { PartsScreen() }
-                    entry<TopLevelRoute.Plan> { PlanScreen() }
-                    entry<TopLevelRoute.Services> { ServicesScreen() }
-                    entry<TopLevelRoute.Settings> { SettingsScreen() }
-                },
-        )
-    }
+                }
+            },
+        ) { innerPadding ->
+            ShellRoutes(
+                backStack = topLevelBackStack.backStack,
+                onBack = { topLevelBackStack.removeLast() },
+                dependencies = dependencies,
+                timelineSettingsStore = timelineSettingsStore,
+                modifier = Modifier.padding(innerPadding),
+            )
+        }
 
-    if (showProfile && selectedVehicle != null) {
-        ProfileScreen(
-            dependencies =
-                ProfileDependencies(
-                    vehicleRepository = vehicleRepository,
-                    selectionStore = selectionStore,
-                    odometerRepository = odometerRepository,
-                    operationRepository = operationRepository,
-                    oilRepository = oilRepository,
-                    insuranceRepository = defaultAppContainer().insuranceRepository,
-                    attachments = rememberVehicleAttachments(),
-                ),
-            onDismiss = { showProfile = false },
-        )
-    }
-    if (showStats && selectedVehicle != null) {
-        VehicleStatsScreen(
-            dependencies =
-                ProfileDependencies(
-                    vehicleRepository = vehicleRepository,
-                    selectionStore = selectionStore,
-                    odometerRepository = odometerRepository,
-                    operationRepository = operationRepository,
-                    oilRepository = oilRepository,
-                    insuranceRepository = defaultAppContainer().insuranceRepository,
-                    attachments = rememberVehicleAttachments(),
-                ),
-            onDismiss = { showStats = false },
-        )
+        if (showProfile && selectedVehicle != null) {
+            ProfileScreen(
+                dependencies =
+                    ProfileDependencies(
+                        vehicleRepository = vehicleRepository,
+                        selectionStore = selectionStore,
+                        odometerRepository = odometerRepository,
+                        operationRepository = operationRepository,
+                        oilRepository = oilRepository,
+                        insuranceRepository = defaultAppContainer().insuranceRepository,
+                        attachments = rememberVehicleAttachments(),
+                    ),
+                onDismiss = { showProfile = false },
+            )
+        }
+        if (showStats && selectedVehicle != null) {
+            VehicleStatsScreen(
+                dependencies =
+                    ProfileDependencies(
+                        vehicleRepository = vehicleRepository,
+                        selectionStore = selectionStore,
+                        odometerRepository = odometerRepository,
+                        operationRepository = operationRepository,
+                        oilRepository = oilRepository,
+                        insuranceRepository = defaultAppContainer().insuranceRepository,
+                        attachments = rememberVehicleAttachments(),
+                    ),
+                onDismiss = { showStats = false },
+            )
+        }
     }
 }
 
 @Composable
 private fun defaultAppContainer() = (LocalContext.current.applicationContext as CarCareApp).container
+
+/**
+ * The five top-level routes of the shell, extracted from [AppShell] to keep
+ * it readable: the Navigation 3 display over the back stack, each entry wired
+ * to its dependencies.
+ */
+@Composable
+private fun ShellRoutes(
+    backStack: List<Any>,
+    onBack: () -> Unit,
+    dependencies: TimelineDependencies,
+    timelineSettingsStore: TimelineSettingsStore,
+    modifier: Modifier = Modifier,
+) {
+    NavDisplay(
+        backStack = backStack,
+        onBack = onBack,
+        modifier = modifier,
+        entryProvider =
+            entryProvider {
+                entry<TopLevelRoute.Timeline> {
+                    TimelineScreen(
+                        dependencies = dependencies,
+                        timelineSettingsStore = timelineSettingsStore,
+                    )
+                }
+                entry<TopLevelRoute.Parts> { PartsScreen() }
+                entry<TopLevelRoute.Plan> { PlanScreen() }
+                entry<TopLevelRoute.Services> { ServicesScreen() }
+                entry<TopLevelRoute.Settings> { SettingsScreen() }
+            },
+    )
+}
 
 /**
  * The post-update «What's new» gate of the shell: reads the offline changelog
@@ -258,6 +291,7 @@ private fun rememberDefaultTimelineDependencies(): TimelineDependencies {
 private data class PreviewRepositories(
     val dependencies: TimelineDependencies,
     val timelineSettingsStore: TimelineSettingsStore,
+    val currencySettingsStore: CurrencySettingsStore,
 )
 
 @Composable
@@ -281,6 +315,7 @@ private fun rememberPreviewRepositories(): PreviewRepositories {
                     selectionStore = PreviewVehicleSelectionStore(),
                 ),
             timelineSettingsStore = PreviewTimelineSettingsStore(),
+            currencySettingsStore = PreviewCurrencySettingsStore(),
         )
     }
 }
@@ -315,6 +350,17 @@ private class PreviewTimelineSettingsStore : TimelineSettingsStore {
     }
 }
 
+/** In-memory currency settings store so previews never touch real SharedPreferences. */
+private class PreviewCurrencySettingsStore : CurrencySettingsStore {
+    private val currencyFlow = MutableStateFlow(CurrencySetting.DEFAULT)
+
+    override val currency: StateFlow<CurrencySetting> = currencyFlow.asStateFlow()
+
+    override fun set(currency: CurrencySetting) {
+        currencyFlow.value = currency
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun AppShellPreview() {
@@ -323,6 +369,7 @@ private fun AppShellPreview() {
         AppShell(
             dependencies = repositories.dependencies,
             timelineSettingsStore = repositories.timelineSettingsStore,
+            currencySettingsStore = repositories.currencySettingsStore,
         )
     }
 }
@@ -335,6 +382,7 @@ private fun AppShellDarkPreview() {
         AppShell(
             dependencies = repositories.dependencies,
             timelineSettingsStore = repositories.timelineSettingsStore,
+            currencySettingsStore = repositories.currencySettingsStore,
         )
     }
 }

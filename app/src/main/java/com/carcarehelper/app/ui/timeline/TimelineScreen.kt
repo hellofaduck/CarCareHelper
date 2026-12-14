@@ -391,7 +391,7 @@ private fun DayBlockHeader(
         )
         if (dayTotal != null) {
             Text(
-                text = stringResource(R.string.cost_rub, formatNumber(dayTotal)),
+                text = costText(dayTotal),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -436,7 +436,7 @@ private fun operationRowTexts(operation: OperationEntity): OperationRowTexts =
         categoryLabel = operationCategoryLabel(operation.category),
         costText =
             operation.totalCost?.let { cost ->
-                stringResource(R.string.cost_rub, formatNumber(cost))
+                costText(cost)
             },
         // The «ТО» event type: a badge on the row, right of the title.
         maintenanceBadge =

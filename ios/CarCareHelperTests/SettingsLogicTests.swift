@@ -288,4 +288,67 @@ struct SettingsLogicTests {
         ] as? [String]
         #expect(stored == nil)
     }
+
+    // MARK: - CurrencyChoice → cost symbol (CurrencySetting.kt)
+
+    @Test("rubles are the default choice, and the picker lists RUB first")
+    func rubleIsDefaultAndFirst() {
+        #expect(CurrencyChoice.defaultValue == .ruble)
+        #expect(CurrencyChoice.allCases.first == .ruble)
+        #expect(CurrencyChoice.allCases.count == 9)
+    }
+
+    @Test(
+        "every choice carries its ISO code and symbol (invariant data, no catalog)",
+        arguments: [
+            (CurrencyChoice.ruble, "RUB", "₽"),
+            (CurrencyChoice.usd, "USD", "$"),
+            (CurrencyChoice.eur, "EUR", "€"),
+            (CurrencyChoice.kzt, "KZT", "₸"),
+            (CurrencyChoice.uah, "UAH", "₴"),
+            (CurrencyChoice.gbp, "GBP", "£"),
+            (CurrencyChoice.`try`, "TRY", "₺"),
+            (CurrencyChoice.pln, "PLN", "zł"),
+            (CurrencyChoice.cny, "CNY", "¥"),
+        ],
+    )
+    func codeAndSymbolMap(choice: CurrencyChoice, code: String, symbol: String) {
+        #expect(choice.rawValue == code)
+        #expect(choice.symbol == symbol)
+        #expect(choice.pickerLabel == "\(code) \(symbol)")
+    }
+
+    @Test("the currency raw values round-trip through the @AppStorage string")
+    func currencyRawValueRoundTrip() {
+        for choice in CurrencyChoice.allCases {
+            #expect(CurrencyChoice(rawValue: choice.rawValue) == choice)
+        }
+        // Android SharedPrefsCurrencySettingsStore falls back on unknown
+        // codes; on iOS the decode must fail so `stored` can fall back.
+        #expect(CurrencyChoice(rawValue: "XXX") == nil)
+        #expect(CurrencyChoice(rawValue: "") == nil)
+    }
+
+    @Test("stored: an unknown or absent code falls back to the default, a known one decodes")
+    func storedReadsAndFallsBack() {
+        // Hermetic against parallel suites: save and restore whatever the
+        // standard store carried before the test touched the key.
+        let previous = UserDefaults.standard.string(forKey: CurrencyChoice.storageKey)
+        defer {
+            if let previous {
+                UserDefaults.standard.set(previous, forKey: CurrencyChoice.storageKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: CurrencyChoice.storageKey)
+            }
+        }
+
+        UserDefaults.standard.set("XXX", forKey: CurrencyChoice.storageKey)
+        #expect(CurrencyChoice.stored == CurrencyChoice.defaultValue)
+
+        UserDefaults.standard.set("EUR", forKey: CurrencyChoice.storageKey)
+        #expect(CurrencyChoice.stored == .eur)
+
+        UserDefaults.standard.removeObject(forKey: CurrencyChoice.storageKey)
+        #expect(CurrencyChoice.stored == .ruble)
+    }
 }
