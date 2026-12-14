@@ -23,6 +23,14 @@ class ReminderActionReceiver : BroadcastReceiver() {
         }
     }
 
+    /**
+     * Legacy-compat only: [ReminderNotifier] has shipped the «add to calendar»
+     * action as an ACTIVITY PendingIntent ever since issue #9, so broadcasts
+     * with this action reach the receiver solely from PendingIntents baked by
+     * older app versions that survived an update. Keep it working (granted →
+     * direct insert; missing → hand over to the permission activity), but do
+     * not build new broadcast PendingIntents for it.
+     */
     private fun handleAddToCalendar(
         context: Context,
         intent: Intent,
@@ -38,7 +46,10 @@ class ReminderActionReceiver : BroadcastReceiver() {
             CalendarInsertFeedback.show(context, result)
         } else {
             // Defer to the transparent permission activity, which completes
-            // the insert (and marks the reminder handled) once granted.
+            // the insert (and marks the reminder handled) once granted. From a
+            // broadcast this start is a background activity launch the system
+            // may silently block on Android 14+ — one more reason the action
+            // itself is now always an ACTIVITY PendingIntent.
             val activityIntent =
                 Intent(context, ReminderPermissionActivity::class.java).apply {
                     action = ACTION_ADD_TO_CALENDAR

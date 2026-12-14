@@ -189,6 +189,82 @@ class CalendarEventWriterTest {
         assertEquals(9L, picked)
     }
 
+    @Test
+    fun pickCalendarFallsBackToVisibleNonSyncingCalendar() {
+        // Issue #9: the device-local "Phone" calendar (SYNC_EVENTS=0) is the
+        // only writable calendar on many devices. The strict pass must miss
+        // it, and the fallback pass must still pick it up.
+        provider.queryResponder = { selection ->
+            if (selection == CalendarEventWriter.SELECTION_STRICT) {
+                emptyCalendarCursor()
+            } else {
+                localNonSyncingWritableCalendar()
+            }
+        }
+
+        val picked = CalendarEventWriter.pickCalendar(appContext.contentResolver)
+
+        assertEquals(7L, picked)
+        // Two passes: strict first, then the relaxed one without the sync
+        // requirement — but still restricted to visible calendars.
+        assertEquals(
+            listOf(
+                CalendarEventWriter.SELECTION_STRICT,
+                CalendarEventWriter.SELECTION_NO_SYNC_REQUIREMENT,
+            ),
+            provider.queriedSelections,
+        )
+        assertFalse(
+            "fallback must not require syncing: ${CalendarEventWriter.SELECTION_NO_SYNC_REQUIREMENT}",
+            CalendarEventWriter.SELECTION_NO_SYNC_REQUIREMENT.contains(
+                CalendarContract.Calendars.SYNC_EVENTS,
+            ),
+        )
+        assertTrue(
+            "fallback must keep the visibility filter",
+            CalendarEventWriter.SELECTION_NO_SYNC_REQUIREMENT.contains(CalendarContract.Calendars.VISIBLE),
+        )
+    }
+
+    @Test
+    fun insertIntoLocalNonSyncingCalendarSucceeds() {
+        // Full end-to-end guard for the same setup: permission granted, the
+        // only writable calendar is local and non-syncing → event inserted.
+        grantCalendarPermissions()
+        provider.queryResponder = { selection ->
+            if (selection == CalendarEventWriter.SELECTION_STRICT) {
+                emptyCalendarCursor()
+            } else {
+                localNonSyncingWritableCalendar()
+            }
+        }
+
+        val result =
+            CalendarEventWriter.insertEventResult(
+                appContext,
+                reminderWithDueDay(LocalDate.now().toEpochDay() + 10),
+            )
+
+        assertEquals(CalendarInsertResult.Success, result)
+        assertEquals(7L, provider.insertedValues.single().getAsLong(CalendarContract.Events.CALENDAR_ID))
+    }
+
+    @Test
+    fun strictPassIsPreferredOverFallback() {
+        // A calendar visible in BOTH passes must come from the strict query,
+        // not from the fallback, so syncing calendars keep priority.
+        val strictOnly = { selection: String? ->
+            if (selection == CalendarEventWriter.SELECTION_STRICT) {
+                singleCalendarCursor()
+            } else {
+                localNonSyncingWritableCalendar()
+            }
+        }
+        provider.queryResponder = strictOnly
+
+        assertEquals(5L, CalendarEventWriter.pickCalendar(appContext.contentResolver))
+    }
+
     private fun grantCalendarPermissions() {
         shadowOf(appContext).grantPermissions(
             Manifest.permission.READ_CALENDAR,

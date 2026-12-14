@@ -54,6 +54,11 @@ class ReminderPermissionActivity : ComponentActivity() {
         val reminder =
             savedInstanceState?.let { ReminderExtras.get(it) } ?: ReminderExtras.get(intent)
         if (reminder == null) {
+            // No payload anywhere: the launch is stale (extras lost in an OEM
+            // recreation edge case, or a hand-fired intent). Never leave the
+            // user with a tap that silently does nothing — and keep the
+            // notification so the action stays retryable.
+            failWith(R.string.calendar_insert_error_stale)
             finish()
             return
         }

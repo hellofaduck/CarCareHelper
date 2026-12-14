@@ -26,8 +26,10 @@ sealed interface CalendarInsertResult {
 /**
  * Writes a reminder into the device Calendar Provider. No account picker for
  * the MVP: the primary writable calendar is preferred, otherwise the first
- * visible, syncing, non-deleted calendar is used. Everything is local — no
- * network access happens through this writer.
+ * writable calendar of the list — first among the visible+syncing ones, then
+ * (fallback) among all visible ones, so a device whose only writable calendar
+ * is the local, non-syncing "Phone" calendar still works. Everything is
+ * local — no network access happens through this writer.
  */
 object CalendarEventWriter {
     /**
@@ -86,12 +88,29 @@ object CalendarEventWriter {
         }
 
     /**
-     * The primary writable calendar when present, else the first visible,
-     * syncing, non-deleted WRITABLE one (read-only calendars such as Holidays
-     * would silently swallow the insert). Null when the device has none (or
-     * the permission was revoked).
+     * The primary writable calendar when present, else the first WRITABLE row
+     * of the calendar list (read-only calendars such as Holidays would
+     * silently swallow the insert). Null when the device has none (or the
+     * permission was revoked).
+     *
+     * Two passes: strict first (visible, syncing, non-deleted), then a
+     * fallback that drops the SYNC_EVENTS requirement. The fallback exists
+     * because the only writable calendar on many devices — the device-local
+     * "Phone" calendar (ACCOUNT_TYPE_LOCAL) — reports SYNC_EVENTS=0, as does
+     * an account calendar with sync switched off; a strict-only query turned
+     * every such insert into "no writable calendar" right after the user had
+     * granted the permission (issue #9). Visibility stays required in both
+     * passes: writing into a hidden calendar would recreate the same symptom
+     * (the event exists but no calendar app shows it).
      */
     internal fun pickCalendar(resolver: ContentResolver): Long? =
+        pickWithSelection(resolver, SELECTION_STRICT)
+            ?: pickWithSelection(resolver, SELECTION_NO_SYNC_REQUIREMENT)
+
+    private fun pickWithSelection(
+        resolver: ContentResolver,
+        selection: String,
+    ): Long? =
         try {
             resolver
                 .query(
@@ -101,7 +120,7 @@ object CalendarEventWriter {
                         CalendarContract.Calendars.IS_PRIMARY,
                         CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
                     ),
-                    SELECTION,
+                    selection,
                     null,
                     "${CalendarContract.Calendars.IS_PRIMARY} DESC",
                 )?.use(::pickFrom)
@@ -158,8 +177,19 @@ object CalendarEventWriter {
     private const val ACCESS_COLUMN = 2
     private const val MILLIS_PER_DAY = 86_400_000L
     private val DEFAULT_START_TIME = LocalTime.of(10, 0)
-    private val SELECTION =
+
+    /** Visible, syncing, non-deleted calendars — the first, strict pass. */
+    internal val SELECTION_STRICT =
         "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
             "${CalendarContract.Calendars.SYNC_EVENTS} = 1 AND " +
+            "${CalendarContract.Calendars.DELETED} = 0"
+
+    /**
+     * The fallback pass: visible and non-deleted, but no sync requirement —
+     * local (SYNC_EVENTS=0) calendars are legitimate insert targets because
+     * their events still show up in calendar apps on the device.
+     */
+    internal val SELECTION_NO_SYNC_REQUIREMENT =
+        "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
             "${CalendarContract.Calendars.DELETED} = 0"
 }

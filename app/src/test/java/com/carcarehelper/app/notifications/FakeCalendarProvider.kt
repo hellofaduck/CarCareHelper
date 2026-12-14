@@ -17,6 +17,18 @@ import org.robolectric.android.controller.ContentProviderController
 internal class FakeCalendarProvider {
     var calendarsCursor: Cursor? = null
 
+    /**
+     * When set, answers every query INSTEAD of [calendarsCursor], keyed by the
+     * selection string — needed because the real provider filters rows by the
+     * selection and the fake must emulate that for [CalendarEventWriter]'s
+     * strict + fallback passes (a cursor served for the strict pass must not
+     * reappear for the relaxed one).
+     */
+    var queryResponder: ((selection: String?) -> Cursor?)? = null
+
+    /** Selection strings of all served queries, in order. */
+    val queriedSelections = mutableListOf<String?>()
+
     /** When set, insert throws this instead of recording a row. */
     var insertException: RuntimeException? = null
     val insertedValues = mutableListOf<ContentValues>()
@@ -34,7 +46,10 @@ internal class FakeCalendarProvider {
             selection: String?,
             selectionArgs: Array<out String>?,
             sortOrder: String?,
-        ): Cursor? = calendarsCursor
+        ): Cursor? {
+            queriedSelections.add(selection)
+            return queryResponder?.invoke(selection) ?: calendarsCursor
+        }
 
         override fun insert(
             uri: Uri,
@@ -75,11 +90,25 @@ internal fun singleCalendarCursor(): Cursor =
         addRow(arrayOf<Any>(5L, 0, CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR))
     }
 
+/** The calendar list with no rows at all. */
+internal fun emptyCalendarCursor(): Cursor = MatrixCursor(calendarColumns())
+
 /** A read-only primary (id 2) listed before a writable secondary (id 9). */
 internal fun readOnlyPrimaryWithWritableSecondary(): Cursor =
     MatrixCursor(calendarColumns()).apply {
         addRow(arrayOf<Any>(2L, 1, CalendarContract.Calendars.CAL_ACCESS_READ))
         addRow(arrayOf<Any>(9L, 0, CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR))
+    }
+
+/**
+ * The device-local "Phone" calendar (id 7): writable, but reporting
+ * SYNC_EVENTS=0, so the strict pass of [CalendarEventWriter.pickCalendar]
+ * must not see it — only the relaxed fallback pass. Same 3-column shape as
+ * the other cursors; the provider never reads sync state from the cursor.
+ */
+internal fun localNonSyncingWritableCalendar(): Cursor =
+    MatrixCursor(calendarColumns()).apply {
+        addRow(arrayOf<Any>(7L, 0, CalendarContract.Calendars.CAL_ACCESS_OWNER))
     }
 
 private fun calendarColumns() =

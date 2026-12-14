@@ -173,32 +173,31 @@ object ReminderNotifier {
     }
 
     /**
-     * The «add to calendar» action works in two modes. With both calendar
-     * permissions (READ_CALENDAR and WRITE_CALENDAR) already granted it is a
-     * broadcast handled by [ReminderActionReceiver] (background work, no UI).
-     * Without either of them the tap must land in
-     * [ReminderPermissionActivity] directly: starting an activity from a
-     * broadcast receiver is a background activity launch the system may
-     * silently block, while an ACTIVITY PendingIntent tapped by the user is a
-     * foreground launch and always allowed. The receiver's own fallback start
-     * stays for permission revoked between posting and tapping.
+     * The «add to calendar» action is ALWAYS an ACTIVITY PendingIntent landing
+     * in [ReminderPermissionActivity], which branches on the permission state
+     * at TAP time: granted → insert immediately and finish (no UI beyond the
+     * feedback toast), missing → permission flow. Baking a broadcast here and
+     * deferring the decision to posting time went stale in both directions
+     * (issue #9): without the permission the receiver had to start the
+     * activity itself — a background activity launch the system silently
+     * blocks on Android 14+ — and with the permission later revoked the same
+     * blocked start meant a tap that did nothing at all. An ACTIVITY
+     * PendingIntent tapped by the user is a foreground launch and always
+     * allowed.
      */
     private fun calendarActionPendingIntent(
         context: Context,
         requestCode: Int,
         reminder: Reminder,
-    ): PendingIntent =
-        if (CalendarPermissions.hasWriteCalendarPermission(context)) {
-            actionPendingIntent(context, ReminderActionReceiver.ACTION_ADD_TO_CALENDAR, requestCode, reminder)
-        } else {
-            val intent =
-                Intent(context, ReminderPermissionActivity::class.java).apply {
-                    action = ReminderActionReceiver.ACTION_ADD_TO_CALENDAR
-                    ReminderExtras.put(this, reminder)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            PendingIntent.getActivity(context, requestCode, intent, PENDING_FLAGS)
-        }
+    ): PendingIntent {
+        val intent =
+            Intent(context, ReminderPermissionActivity::class.java).apply {
+                action = ReminderActionReceiver.ACTION_ADD_TO_CALENDAR
+                ReminderExtras.put(this, reminder)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        return PendingIntent.getActivity(context, requestCode, intent, PENDING_FLAGS)
+    }
 
     private fun snoozePendingIntent(
         context: Context,

@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Intent
 import android.provider.CalendarContract
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -12,11 +13,11 @@ import com.carcarehelper.app.R
 import com.carcarehelper.app.core.reminders.Reminder
 import com.carcarehelper.app.core.wear.WearThreshold
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -26,12 +27,13 @@ import org.robolectric.annotation.Config
  * End-to-end tests of the reminder notification's action BUTTONS: the posted
  * notification's real PendingIntents are fired with [android.app.PendingIntent.send],
  * not a hand-built receiver intent, so the exact wiring behind a user's tap is
- * what gets verified. «В календарь» on an overdue km-only part (no due date —
- * the writer must fall back to a timed event today) inserts via the receiver
- * when both calendar permissions are granted, and opens [ReminderPermissionActivity]
- * directly when either is missing (an activity start made from the receiver is a
- * background launch the system may silently block). The odometer nudge's
- * snooze buttons each carry their own delay.
+ * what gets verified. «В календарь» is ALWAYS an ACTIVITY PendingIntent that
+ * opens [ReminderPermissionActivity] (an activity start made from the receiver
+ * is a background launch the system may silently block, and a posting-time
+ * permission snapshot goes stale — issue #9): the activity inserts immediately
+ * when both calendar permissions are granted and runs the permission flow when
+ * either is missing. The odometer nudge's snooze buttons each carry their own
+ * delay.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -64,20 +66,21 @@ class ReminderCalendarActionTest {
     }
 
     @Test
-    fun calendarActionWithPermission_firesReceiver_insertsAndCancels() {
+    fun calendarActionWithPermission_opensPermissionActivityWhichInsertsImmediately() {
         grantCalendarPermissions()
         ReminderNotifier.postReminder(appContext, overduePartReminder)
+        assertEquals(1, shadowOf(notificationManager).allNotifications.size)
 
-        // The exact intent the notification's PendingIntent captured is what
-        // the receiver is invoked with (Robolectric does not dispatch
-        // broadcast PendingIntents through send()).
-        val captured = shadowOf(calendarAction().actionIntent).savedIntent
-        assertEquals(ComponentName(appContext, ReminderActionReceiver::class.java), captured.component)
+        // The tap lands in the permission activity even though the permission
+        // is already granted — the activity inserts without showing any UI.
+        val started = sendCalendarAction()
+
         assertEquals(
-            ReminderActionReceiver.ACTION_ADD_TO_CALENDAR,
-            captured.action,
+            ComponentName(appContext, ReminderPermissionActivity::class.java),
+            started.component,
         )
-        ReminderActionReceiver().onReceive(appContext, captured)
+        assertEquals(overduePartReminder, ReminderExtras.get(started))
+        Robolectric.buildActivity(ReminderPermissionActivity::class.java, started).create()
 
         val values = provider.insertedValues.single()
         assertEquals("Volga Sigma · Brake pads: replacement", values.getAsString(CalendarContract.Events.TITLE))
@@ -95,13 +98,26 @@ class ReminderCalendarActionTest {
         )
         ReminderNotifier.postReminder(appContext, overduePartReminder)
 
-        calendarAction().actionIntent.send(appContext, 0, null)
+        val started = sendCalendarAction()
 
         assertTrue(provider.insertedValues.isEmpty())
-        val started = shadowOf(appContext).nextStartedActivity
-        assertNotNull(started)
         assertEquals(ComponentName(appContext, ReminderPermissionActivity::class.java), started.component)
         assertEquals(overduePartReminder, ReminderExtras.get(started))
+    }
+
+    /**
+     * Fires the freshly posted notification's «add to calendar» action
+     * PendingIntent and returns the activity intent the system recorded as
+     * started (Robolectric does not dispatch activity PendingIntents through
+     * send(); ShadowPendingIntent records the start).
+     */
+    private fun sendCalendarAction(): Intent {
+        assertEquals(
+            ReminderActionReceiver.ACTION_ADD_TO_CALENDAR,
+            shadowOf(calendarAction().actionIntent).savedIntent.action,
+        )
+        calendarAction().actionIntent.send(appContext, 0, null)
+        return shadowOf(appContext).nextStartedActivity
     }
 
     @Test

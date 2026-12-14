@@ -886,13 +886,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn\\'t add the event: no writable calendar. Check that a calendar is visible and syncing."
+            "value": "Couldn\\'t add the event: no writable calendar. Add or enable one (for example, sign in to an account in the Calendar app) and tap the notification again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось добавить событие: нет календаря, доступного для записи. Проверьте, что календарь видим и синхронизируется"
+            "value": "Не удалось добавить событие: нет календаря, доступного для записи. Добавьте или включите календарь (например, войдите в аккаунт в приложении «Календарь») и нажмите «В календарь» ещё раз"
           }
         }
       }

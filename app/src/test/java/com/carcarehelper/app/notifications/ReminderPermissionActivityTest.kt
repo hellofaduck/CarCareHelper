@@ -190,6 +190,50 @@ class ReminderPermissionActivityTest {
         )
     }
 
+    @Test
+    fun staleLaunchWithoutPayload_showsFeedbackAndKeepsNotificationRetryable() {
+        // Issue #9 hardening: a launch whose extras were lost must never be a
+        // silent no-op. The notification stays so the action can be retried.
+        grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ReminderNotifier.postReminder(appContext, reminder)
+        assertEquals(1, shadowOf(notificationManager).allNotifications.size)
+
+        Robolectric
+            .buildActivity(ReminderPermissionActivity::class.java, intentWithoutPayload())
+            .create()
+
+        assertEquals(
+            appContext.getString(R.string.calendar_insert_error_stale),
+            ShadowToast.getTextOfLatestToast(),
+        )
+        assertTrue(provider.insertedValues.isEmpty())
+        assertFalse(store.isShown(reminder.shownKey))
+        assertEquals(1, shadowOf(notificationManager).allNotifications.size)
+    }
+
+    @Test
+    fun grantedResultButNoWritableCalendar_failureSurfacedAndNotificationKept() {
+        grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ReminderNotifier.postReminder(appContext, reminder)
+        assertEquals(1, shadowOf(notificationManager).allNotifications.size)
+        val controller = startedActivityWithDialogUp()
+        val requestCode = shadowOf(controller.get()).lastRequestedPermission.requestCode
+        provider.calendarsCursor = null
+
+        grantCalendarPermissions()
+        controller.get().activityResultRegistry.dispatchResult(requestCode, allGranted())
+
+        assertEquals(
+            appContext.getString(R.string.calendar_insert_error_no_calendar),
+            ShadowToast.getTextOfLatestToast(),
+        )
+        assertTrue(provider.insertedValues.isEmpty())
+        // The failure must stay retryable: shown is not marked, the
+        // notification is not cancelled.
+        assertFalse(store.isShown(reminder.shownKey))
+        assertEquals(1, shadowOf(notificationManager).allNotifications.size)
+    }
+
     private fun startedActivityWithDialogUp() =
         Robolectric
             .buildActivity(ReminderPermissionActivity::class.java, intentWithPayload())
