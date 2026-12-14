@@ -82,8 +82,7 @@ struct PlanInsuranceAttachmentTests {
             params: InsuranceParams(
                 id: 0,
                 vehicleId: vehicleId,
-                type: .osago,
-                customTypeLabel: nil,
+                typeName: "OSAGO",
                 insurer: insurer,
                 policyNumber: nil,
                 startEpochDay: nil,

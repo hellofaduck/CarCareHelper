@@ -6,7 +6,7 @@
 
 package com.carcarehelper.app.data.importing
 
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import com.carcarehelper.app.data.db.entity.OperationCategory
 import com.carcarehelper.app.data.db.entity.OperationItemKind
 import com.carcarehelper.app.data.db.entity.PartStatus
@@ -209,7 +209,7 @@ private fun MyCarOtherEvent.toOperationParams(vehicleId: Long): OperationParams 
 private fun MyCarCarData.mapInsurances(vehicleId: Long): Pair<List<InsuranceParams>, Int> {
     val mapped = mutableListOf<InsuranceParams>()
     var skipped = 0
-    for ((text, type) in listOf(car.kasko to InsuranceType.KASKO, car.osago to InsuranceType.OSAGO)) {
+    for ((text, name) in listOf(car.kasko to InsuranceTypeNames.KASKO, car.osago to InsuranceTypeNames.OSAGO)) {
         if (text.isNullOrBlank()) continue
         val match = insurancePeriod.find(text)
         val start = match?.let { it.groupValues[1].toEpochDayOrNull() }
@@ -220,7 +220,7 @@ private fun MyCarCarData.mapInsurances(vehicleId: Long): Pair<List<InsurancePara
             mapped +=
                 InsuranceParams(
                     vehicleId = vehicleId,
-                    type = type,
+                    typeName = name,
                     insurer = text.substring(0, match.range.first).trim().ifBlank { null },
                     startEpochDay = start,
                     endEpochDay = end,

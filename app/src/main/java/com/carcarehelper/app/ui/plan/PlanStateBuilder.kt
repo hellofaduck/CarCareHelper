@@ -38,7 +38,10 @@ internal fun buildPlanUiState(
                 snapshot.insurances.map { insurance ->
                     InsuranceReminderInput(
                         insuranceId = insurance.id,
-                        label = insurance.customTypeLabel ?: insurance.type.name,
+                        // The persisted kind: the stock id or the user's own
+                        // name (the notification path localizes the ids; this
+                        // UI-state label keeps the old raw-name behavior).
+                        label = insurance.typeName,
                         endEpochDay = insurance.endEpochDay,
                     )
                 },

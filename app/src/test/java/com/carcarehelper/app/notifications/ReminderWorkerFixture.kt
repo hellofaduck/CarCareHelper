@@ -10,7 +10,6 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.OdometerEntryEntity
 import com.carcarehelper.app.data.db.entity.OilCheckEntity
 import com.carcarehelper.app.data.db.entity.OilReminderEntity
@@ -115,7 +114,7 @@ class ReminderWorkerFixture {
             db.insuranceDao().upsert(
                 InsuranceEntity(
                     vehicleId = vehicleId,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     endEpochDay = LocalDate.now().toEpochDay() + daysLeft,
                 ),
             )

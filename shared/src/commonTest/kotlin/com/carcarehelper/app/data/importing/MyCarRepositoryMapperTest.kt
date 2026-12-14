@@ -1,6 +1,5 @@
 package com.carcarehelper.app.data.importing
 
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.OperationCategory
 import com.carcarehelper.app.data.db.entity.OperationItemKind
 import com.carcarehelper.app.data.db.entity.PartStatus
@@ -203,7 +202,7 @@ class MyCarRepositoryMapperTest {
 
         val insurance = mapping.insurances.single()
         assertEquals(vehicleId, insurance.vehicleId)
-        assertEquals(InsuranceType.KASKO, insurance.type)
+        assertEquals("KASKO", insurance.typeName)
         assertEquals("Финт Страхование", insurance.insurer)
         assertEquals(epochDay("2026-03-15"), insurance.startEpochDay)
         assertEquals(epochDay("2027-03-14"), insurance.endEpochDay)

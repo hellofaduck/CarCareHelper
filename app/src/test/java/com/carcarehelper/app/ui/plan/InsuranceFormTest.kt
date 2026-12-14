@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.repository.AttachmentRepository
 import com.carcarehelper.app.data.repository.InsuranceRepository
 import com.carcarehelper.app.data.repository.OdometerRepository
@@ -108,7 +107,7 @@ class InsuranceFormTest {
         }
         val savedPolicies = runBlocking { insuranceRepository.observeForVehicle(VEHICLE_ID).first() }
         assertEquals("policy persisted", 1, savedPolicies.size)
-        assertEquals(InsuranceType.OSAGO, savedPolicies.single().type)
+        assertEquals("OSAGO", savedPolicies.single().typeName)
     }
 
     private fun setPlanContent() {

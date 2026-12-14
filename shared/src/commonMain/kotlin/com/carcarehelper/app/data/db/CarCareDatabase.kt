@@ -34,7 +34,7 @@ import com.carcarehelper.app.data.db.entity.TireSetEventEntity
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 
 /**
- * Room database for the app, version 8.
+ * Room database for the app, version 9.
  *
  * Enum columns (categories, statuses, seasons) rely on Room's built-in
  * enum-to-name conversion: values are stored as TEXT with the enum constant
@@ -58,7 +58,7 @@ import com.carcarehelper.app.data.db.entity.VehicleEntity
         OilCheckEntity::class,
         OilReminderEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @ConstructedBy(CarCareDatabaseConstructor::class)
@@ -251,6 +251,49 @@ abstract class CarCareDatabase : RoomDatabase() {
             object : Migration(7, 8) {
                 override fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE `oil_reminder` ADD COLUMN `intervalKm` INTEGER")
+                }
+            }
+
+        /**
+         * v8 → v9: user-named insurance kinds. The `type` enum column and the
+         * `customTypeLabel` column collapse into one free-form `typeName`
+         * column (camelCase, like every Room column here): stock kinds keep
+         * their stable ASCII ids (OSAGO/KASKO — the display layer localizes
+         * them), every other kind keeps the user's own label. SQLite cannot
+         * drop columns in place, so the table is rebuilt: new shape →
+         * backfill → swap. The backfill mirrors the CSV/MyCar import mapping
+         * exactly: OSAGO/KASKO stay as-is, everything else reads the old
+         * label with NULL/blank collapsing to '' (the column is NOT NULL).
+         * The DDL must match schemas/.../9.json exactly or Room's
+         * post-migration validation throws.
+         */
+        val MIGRATION_8_9: Migration =
+            object : Migration(8, 9) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `insurances_new` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`vehicleId` INTEGER NOT NULL, `typeName` TEXT NOT NULL, `insurer` TEXT, " +
+                            "`policyNumber` TEXT, `startEpochDay` INTEGER, `endEpochDay` INTEGER NOT NULL, " +
+                            "`cost` INTEGER, `notes` TEXT, " +
+                            "FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "INSERT INTO `insurances_new` " +
+                            "(`id`, `vehicleId`, `typeName`, `insurer`, `policyNumber`, " +
+                            "`startEpochDay`, `endEpochDay`, `cost`, `notes`) " +
+                            "SELECT `id`, `vehicleId`, " +
+                            "CASE `type` WHEN 'OSAGO' THEN 'OSAGO' WHEN 'KASKO' THEN 'KASKO' " +
+                            "ELSE COALESCE(`customTypeLabel`, '') END, " +
+                            "`insurer`, `policyNumber`, `startEpochDay`, `endEpochDay`, `cost`, `notes` " +
+                            "FROM `insurances`",
+                    )
+                    connection.execSQL("DROP TABLE `insurances`")
+                    connection.execSQL("ALTER TABLE `insurances_new` RENAME TO `insurances`")
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_insurances_vehicleId` ON `insurances` (`vehicleId`)",
+                    )
                 }
             }
     }

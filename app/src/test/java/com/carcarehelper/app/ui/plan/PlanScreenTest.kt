@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.PartStatus
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceStatus
 import com.carcarehelper.app.data.repository.AttachmentRepository
@@ -306,7 +305,7 @@ class PlanScreenTest {
             insuranceRepository.save(
                 InsuranceParams(
                     vehicleId = vehicleId,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     endEpochDay = LocalDate.now().plusDays(200).toEpochDay(),
                 ),
             )
@@ -547,7 +546,7 @@ class PlanScreenTest {
         insuranceRepository.save(
             InsuranceParams(
                 vehicleId = vehicleId,
-                type = InsuranceType.OSAGO,
+                typeName = "OSAGO",
                 insurer = "Ingosstrakh",
                 endEpochDay = LocalDate.now().toEpochDay() + 10,
             ),

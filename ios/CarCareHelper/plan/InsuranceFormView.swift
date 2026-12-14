@@ -5,36 +5,41 @@ import SwiftUI
 import Shared
 import UniformTypeIdentifiers
 
-/// Swift mirror of the Kotlin `InsuranceType` enum (entity/InsuranceEntity.kt:
-/// 9-13). The Kotlin entries arrive as class statics (`InsuranceType.osago`,
-/// …) without exhaustive Swift switching, so the mapping compares them one by
-/// one (`==` — KotlinBase routes it to the enum's `equals`); a constant the
-/// app does not know yet degrades to `.custom` — the generic «Other» bucket
-/// that keeps the row renderable instead of guessing a concrete policy kind.
+/// The insurance type picker's options. OSAGO and KASKO persist their stable
+/// ASCII ids (shared `InsuranceTypeNames`); the custom option persists the
+/// user-typed name verbatim — the display layer maps the ids to localized
+/// labels (`insurance_type_osago` / `insurance_type_kasko`) on both platforms.
 enum InsuranceKind: String, Equatable, Hashable {
     case osago, kasko, custom
 
-    init(_ kotlin: InsuranceType) {
-        if kotlin == InsuranceType.osago {
-            self = .osago
-        } else if kotlin == InsuranceType.kasko {
-            self = .kasko
-        } else {
-            self = .custom
+    /// The ids a stock kind persists under (shared InsuranceTypeNames.kt);
+    /// any other persisted value is a user-named policy.
+    private static let osagoId = "OSAGO"
+    private static let kaskoId = "KASKO"
+
+    /// The picker option a persisted kind opens with: stock by id, else
+    /// custom (the generic «Other» bucket keeps any value renderable).
+    init(typeName: String) {
+        switch typeName {
+        case Self.osagoId: self = .osago
+        case Self.kaskoId: self = .kasko
+        default: self = .custom
         }
     }
 
-    /// Back to the Kotlin enum for the repository write (InsuranceParams).
-    var kotlinType: InsuranceType {
+    /// The persisted kind for this option, given the typed custom label
+    /// (Android `InsuranceTypeOption.persistedTypeName`); the label is
+    /// already validated non-blank when the custom kind saves.
+    func persistedTypeName(customLabel: String) -> String {
         switch self {
-        case .osago: return InsuranceType.osago
-        case .kasko: return InsuranceType.kasko
-        case .custom: return InsuranceType.custom
+        case .osago: return Self.osagoId
+        case .kasko: return Self.kaskoId
+        case .custom: return customLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
-    /// The catalog key of the fixed label (OSAGO/KASKO/Other) —
-    /// `insuranceTypeLabel`'s fallback line (InsuranceFormDialog.kt:367-377).
+    /// The catalog key of the fixed label (OSAGO/KASKO/Other) — the blank
+    /// fallback of the display name (Android `insuranceTypeLabel`).
     var labelKey: String {
         switch self {
         case .osago: return "insurance_type_osago"
@@ -56,13 +61,13 @@ enum InsuranceFormIssue: Equatable {
 
 /// An insurance policy as entered in [InsuranceFormView]; `id == 0` creates a
 /// new row — the Swift mirror of Android's `InsuranceFormInput`
-/// (ui/plan/PlanViewModel.kt:89-98). Unlike the Android input, the row id
+/// (ui/plan/PlanViewModel.kt). Unlike the Android input, the row id
 /// rides along (the established `PlanFormInput` shape) so the save call is a
-/// single argument.
+/// single argument. [typeName] is the persisted kind: the stable stock id or
+/// the user-named kind, trimmed non-blank by the validation.
 struct InsuranceFormInput: Equatable {
     let id: Int64
-    let kind: InsuranceKind
-    let customTypeLabel: String?
+    let typeName: String
     let insurer: String?
     let policyNumber: String?
     let startEpochDay: Int64?
@@ -76,13 +81,13 @@ struct InsuranceFormInput: Equatable {
 /// `InsuranceListItem` + `InsuranceDaysBadge` (PlanListItems.kt:312-343,
 /// PlanBadges.kt:86-117). File-level so tests exercise it without the view.
 enum InsuranceDisplay {
-    /// The fixed localized label of a kind, or the custom policy's own label
-    /// with «Other» as the blank fallback (Android `insuranceTypeLabel`,
-    /// InsuranceFormDialog.kt:367-377).
+    /// The persisted kind's display name: stock ids localize, a user-named
+    /// kind shows its own name, blank falls back to «Other» (Android
+    /// `insuranceTypeLabel`, InsuranceFormDialog.kt).
     static func displayName(_ entity: InsuranceEntity) -> String {
-        let kind = InsuranceKind(entity.type)
-        if kind == .custom, let label = entity.customTypeLabel {
-            let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kind = InsuranceKind(typeName: entity.typeName)
+        if kind == .custom {
+            let trimmed = entity.typeName.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { return trimmed }
         }
         return TimelineFormatters.localizedLabel(kind.labelKey)
@@ -186,8 +191,10 @@ struct InsuranceFormState {
     init(editing: InsuranceEntity?) {
         editingId = editing?.id ?? 0
         guard let editing else { return }
-        kind = InsuranceKind(editing.type)
-        customLabel = editing.customTypeLabel ?? ""
+        kind = InsuranceKind(typeName: editing.typeName)
+        // A user-named kind opens with its own name in the label field; the
+        // stock kinds never carry one (Android: the same decision).
+        customLabel = kind == .custom ? editing.typeName : ""
         insurer = editing.insurer ?? ""
         policyNumber = editing.policyNumber ?? ""
         let boxedStart = editing.startEpochDay
@@ -232,9 +239,9 @@ struct InsuranceFormState {
         guard issue == nil else { return nil }
         return InsuranceFormInput(
             id: editingId,
-            kind: kind,
-            // Android toInput: the label persists only for the custom kind.
-            customTypeLabel: kind == .custom ? trimmedCustomLabel : nil,
+            // Android toInput: the stock ids persist as-is, the custom kind
+            // persists its (validated non-blank) typed name.
+            typeName: kind.persistedTypeName(customLabel: customLabel),
             insurer: trimmed(insurer),
             policyNumber: trimmed(policyNumber),
             startEpochDay: startEpochDay,

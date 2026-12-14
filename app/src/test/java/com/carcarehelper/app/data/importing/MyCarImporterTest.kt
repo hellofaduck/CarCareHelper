@@ -2,7 +2,6 @@ package com.carcarehelper.app.data.importing
 
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.OperationCategory
 import com.carcarehelper.app.data.db.entity.OperationItemKind
 import com.carcarehelper.app.data.db.entity.PartStatus
@@ -178,7 +177,7 @@ class MyCarImporterTest {
 
             val insurance = database.insuranceDao().getAll().single()
             assertEquals(vehicle.id, insurance.vehicleId)
-            assertEquals(InsuranceType.KASKO, insurance.type)
+            assertEquals("KASKO", insurance.typeName)
             assertEquals("Финт Страхование", insurance.insurer)
             assertEquals(epochDay("2026-03-15"), insurance.startEpochDay)
             assertEquals(epochDay("2027-03-14"), insurance.endEpochDay)

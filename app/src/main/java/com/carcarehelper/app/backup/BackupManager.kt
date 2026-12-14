@@ -345,8 +345,7 @@ private fun InsuranceEntity.toRow() =
     InsuranceRow(
         id = id,
         vehicleId = vehicleId,
-        type = type.name,
-        customTypeLabel = customTypeLabel,
+        typeName = typeName,
         insurer = insurer,
         policyNumber = policyNumber,
         startEpochDay = startEpochDay,

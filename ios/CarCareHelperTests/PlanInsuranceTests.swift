@@ -18,8 +18,7 @@ struct PlanInsuranceTests {
 
     private func entity(
         id: Int64 = 1,
-        type: InsuranceType = .osago,
-        customTypeLabel: String? = nil,
+        typeName: String = "OSAGO",
         insurer: String? = nil,
         policyNumber: String? = nil,
         startEpochDay: Int64? = nil,
@@ -30,8 +29,7 @@ struct PlanInsuranceTests {
         InsuranceEntity(
             id: id,
             vehicleId: 1,
-            type: type,
-            customTypeLabel: customTypeLabel,
+            typeName: typeName,
             insurer: insurer,
             policyNumber: policyNumber,
             startEpochDay: startEpochDay.map { KotlinLong(longLong: $0) },
@@ -105,15 +103,15 @@ struct PlanInsuranceTests {
         )
         let candidate = labeled.validatedInput()
         let input = try #require(candidate)
-        #expect(input.customTypeLabel == "Touring")
+        #expect(input.typeName == "Touring")
         #expect(!labeled.customLabelError)
 
-        // OSAGO never needs a label; its label text is dropped on save
-        // (Android toInput: customTypeLabel persists only for CUSTOM).
+        // OSAGO never needs a label; it persists its stable id no matter
+        // what sat in the (hidden) label field (Android toInput).
         var fixed = state(kind: .osago, customLabel: "should not persist", endDate: try #require(date(2026, 5, 1)))
         let fixedCandidate = fixed.validatedInput()
         let fixedInput = try #require(fixedCandidate)
-        #expect(fixedInput.customTypeLabel == nil)
+        #expect(fixedInput.typeName == "OSAGO")
         #expect(!fixed.customLabelError)
     }
 
@@ -194,7 +192,7 @@ struct PlanInsuranceTests {
     func editingSeedsState() throws {
         var form = InsuranceFormState(editing: entity(
             id: 7,
-            type: .kasko,
+            typeName: "KASKO",
             insurer: "Ingosstrakh",
             policyNumber: "XXX 0123456789",
             startEpochDay: 20_100,
@@ -205,7 +203,7 @@ struct PlanInsuranceTests {
         let candidate = form.validatedInput()
         let input = try #require(candidate)
         #expect(input.id == 7)
-        #expect(input.kind == .kasko)
+        #expect(input.typeName == "KASKO")
         #expect(input.insurer == "Ingosstrakh")
         #expect(input.startEpochDay == 20_100)
         #expect(input.endEpochDay == 20_465)
@@ -237,19 +235,17 @@ struct PlanInsuranceTests {
 
     @Test("the display name prefers the custom label and falls back to the kind key")
     func displayName() {
-        // Fixed kinds localize their own keys.
-        #expect(InsuranceDisplay.displayName(entity(type: .osago)) == TimelineFormatters.localizedLabel("insurance_type_osago"))
-        #expect(InsuranceDisplay.displayName(entity(type: .kasko)) == TimelineFormatters.localizedLabel("insurance_type_kasko"))
-        // Custom with a label shows the label verbatim.
+        // Stock kinds localize their keys over the stable ids.
+        #expect(InsuranceDisplay.displayName(entity(typeName: "OSAGO")) == TimelineFormatters.localizedLabel("insurance_type_osago"))
+        #expect(InsuranceDisplay.displayName(entity(typeName: "KASKO")) == TimelineFormatters.localizedLabel("insurance_type_kasko"))
+        // A user-named kind shows the name verbatim.
         #expect(InsuranceDisplay.displayName(entity(
-            type: .custom,
-            customTypeLabel: "Touring",
+            typeName: "Touring",
             endEpochDay: 20_100,
         )) == "Touring")
-        // Custom with a blank label falls back to the generic «Other» key.
+        // A blank name falls back to the generic «Other» key.
         #expect(InsuranceDisplay.displayName(entity(
-            type: .custom,
-            customTypeLabel: "   ",
+            typeName: "   ",
             endEpochDay: 20_100,
         )) == TimelineFormatters.localizedLabel("insurance_type_custom"))
     }
@@ -360,8 +356,7 @@ struct PlanInsuranceTests {
 
         model.saveInsurance(InsuranceFormInput(
             id: 0,
-            kind: .osago,
-            customTypeLabel: nil,
+            typeName: "OSAGO",
             insurer: "Ingosstrakh",
             policyNumber: "XXX 0123456789",
             startEpochDay: 20_100,
@@ -371,7 +366,7 @@ struct PlanInsuranceTests {
         ))
         let created = await waitUntil { model.insurances.count == 1 }
         #expect(created)
-        #expect(model.insurances[0].type == InsuranceType.osago)
+        #expect(model.insurances[0].typeName == "OSAGO")
         #expect(model.insurances[0].insurer == "Ingosstrakh")
         #expect(model.insurances[0].endEpochDay == 20_465)
         let boxedStart = model.insurances[0].startEpochDay
@@ -384,8 +379,7 @@ struct PlanInsuranceTests {
         // The edit targets the same row — no copy.
         model.saveInsurance(InsuranceFormInput(
             id: rowId,
-            kind: .custom,
-            customTypeLabel: "Touring",
+            typeName: "Touring",
             insurer: "Renewed",
             policyNumber: nil,
             startEpochDay: nil,
@@ -398,8 +392,7 @@ struct PlanInsuranceTests {
         }
         #expect(edited)
         #expect(model.insurances[0].id == rowId)
-        #expect(model.insurances[0].type == InsuranceType.custom)
-        #expect(model.insurances[0].customTypeLabel == "Touring")
+        #expect(model.insurances[0].typeName == "Touring")
         let editedStart = model.insurances[0].startEpochDay
         #expect(editedStart == nil)
         #expect(model.insurances[0].endEpochDay == 20_830)
@@ -420,8 +413,7 @@ struct PlanInsuranceTests {
 
         model.saveInsurance(InsuranceFormInput(
             id: 0,
-            kind: .kasko,
-            customTypeLabel: nil,
+            typeName: "KASKO",
             insurer: "Alpha insurer",
             policyNumber: nil,
             startEpochDay: nil,
@@ -443,8 +435,7 @@ struct PlanInsuranceTests {
         // (already deleted) row — and the section state travels per car.
         model.saveInsurance(InsuranceFormInput(
             id: 0,
-            kind: .osago,
-            customTypeLabel: nil,
+            typeName: "OSAGO",
             insurer: "Second insurer",
             policyNumber: nil,
             startEpochDay: nil,

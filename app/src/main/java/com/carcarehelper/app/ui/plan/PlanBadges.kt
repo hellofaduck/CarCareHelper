@@ -16,7 +16,7 @@ import com.carcarehelper.app.core.reminders.ReminderEngine
 import com.carcarehelper.app.core.toKdx
 import com.carcarehelper.app.core.wear.WearThreshold
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import java.time.LocalDate
 
@@ -131,8 +131,7 @@ internal fun planStatus(
 
 /** Localized display name of a policy, used by reminders and the list section. */
 @Composable
-internal fun insuranceDisplayName(insurance: InsuranceEntity): String =
-    insuranceTypeLabel(insurance.type, insurance.customTypeLabel.orEmpty())
+internal fun insuranceDisplayName(insurance: InsuranceEntity): String = insuranceTypeLabel(insurance.typeName)
 
 @Preview(showBackground = true)
 @Composable
@@ -170,8 +169,7 @@ private val PREVIEW_INSURANCE =
     InsuranceEntity(
         id = 1L,
         vehicleId = 1L,
-        type = InsuranceType.KASKO,
-        customTypeLabel = null,
+        typeName = InsuranceTypeNames.KASKO,
         insurer = "Ингосстрах",
         policyNumber = "ХХХ 0123456789",
         endEpochDay = LocalDate.now().toEpochDay() + 12,

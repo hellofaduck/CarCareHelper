@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -19,6 +19,34 @@ internal enum class InsuranceFormIssue {
 }
 
 /**
+ * The type picker's options: the two stock kinds persist their stable ASCII
+ * ids (the display layer localizes them); the custom option persists the
+ * user-typed name verbatim.
+ */
+internal enum class InsuranceTypeOption {
+    OSAGO,
+    KASKO,
+    CUSTOM,
+}
+
+/** The persisted kind of a picker option, given the custom label text. */
+internal fun InsuranceTypeOption.persistedTypeName(customLabel: String): String =
+    when (this) {
+        InsuranceTypeOption.OSAGO -> InsuranceTypeNames.OSAGO
+        InsuranceTypeOption.KASKO -> InsuranceTypeNames.KASKO
+        InsuranceTypeOption.CUSTOM -> customLabel.trim()
+    }
+
+/** The picker option an existing row opens with: stock by id, else custom. */
+private fun typeNameToOption(typeName: String?): InsuranceTypeOption =
+    when (typeName) {
+        InsuranceTypeNames.OSAGO -> InsuranceTypeOption.OSAGO
+        InsuranceTypeNames.KASKO -> InsuranceTypeOption.KASKO
+        null -> InsuranceTypeOption.OSAGO
+        else -> InsuranceTypeOption.CUSTOM
+    }
+
+/**
  * Mutable form state of the insurance form dialog: field values plus the
  * current validation issue (null while clean). [buildInput] validates and
  * returns the persisted input, or null when an issue was found.
@@ -26,8 +54,13 @@ internal enum class InsuranceFormIssue {
 internal class InsuranceFormState(
     initial: InsuranceEntity?,
 ) {
-    var type by mutableStateOf(initial?.type ?: InsuranceType.OSAGO)
-    var customLabel by mutableStateOf(initial?.customTypeLabel.orEmpty())
+    /** The option the edited row (or the default) opens with. */
+    private val initialOption = typeNameToOption(initial?.typeName)
+
+    var typeOption by mutableStateOf(initialOption)
+    var customLabel by mutableStateOf(
+        if (initialOption == InsuranceTypeOption.CUSTOM) initial?.typeName.orEmpty() else "",
+    )
     var insurer by mutableStateOf(initial?.insurer.orEmpty())
     var policyNumber by mutableStateOf(initial?.policyNumber.orEmpty())
     var startDateText by mutableStateOf(initial?.startEpochDay?.let(::epochDayText).orEmpty())
@@ -52,8 +85,7 @@ internal class InsuranceFormState(
             startDateText.isNotBlank() && startDay == null -> null
             else ->
                 InsuranceFormInput(
-                    type = type,
-                    customTypeLabel = if (type == InsuranceType.CUSTOM) customLabel.trim() else null,
+                    typeName = typeOption.persistedTypeName(customLabel),
                     insurer = insurer.trim().ifBlank { null },
                     policyNumber = policyNumber.trim().ifBlank { null },
                     startEpochDay = startDay,
@@ -69,7 +101,7 @@ internal class InsuranceFormState(
         val endDay = parseEpochDayOrNull(endDateText)
         val cost = costText.trim().takeIf { it.isNotEmpty() }?.toLongOrNull()
         return when {
-            type == InsuranceType.CUSTOM && customLabel.isBlank() ->
+            typeOption == InsuranceTypeOption.CUSTOM && customLabel.isBlank() ->
                 InsuranceFormIssue.CUSTOM_LABEL_EMPTY
             endDateText.isBlank() -> InsuranceFormIssue.END_EMPTY
             endDay == null -> InsuranceFormIssue.END_INVALID

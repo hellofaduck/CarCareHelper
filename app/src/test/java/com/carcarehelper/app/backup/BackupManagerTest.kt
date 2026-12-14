@@ -8,7 +8,6 @@ import com.carcarehelper.app.core.toKdx
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.RoomDatabaseBackup
 import com.carcarehelper.app.data.db.entity.AttachmentOwnerType
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.OperationCategory
 import com.carcarehelper.app.data.db.entity.OperationItemKind
 import com.carcarehelper.app.data.db.entity.PartStatus
@@ -313,7 +312,7 @@ class BackupManagerTest {
                 .save(
                     InsuranceParams(
                         vehicleId = vehicleId,
-                        type = InsuranceType.OSAGO,
+                        typeName = "OSAGO",
                         endEpochDay = day + 300,
                     ),
                 )

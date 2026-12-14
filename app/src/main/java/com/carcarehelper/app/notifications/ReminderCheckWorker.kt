@@ -13,7 +13,7 @@ import com.carcarehelper.app.core.reminders.Reminder
 import com.carcarehelper.app.core.reminders.ReminderEngine
 import com.carcarehelper.app.core.toKdx
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 import com.carcarehelper.app.data.repository.InsuranceRepository
 import com.carcarehelper.app.data.repository.OdometerRepository
@@ -246,11 +246,11 @@ open class ReminderCheckWorker(
         context: Context,
         insurance: InsuranceEntity,
     ): String =
-        when (insurance.type) {
-            InsuranceType.OSAGO -> context.getString(R.string.notifications_insurance_osago)
-            InsuranceType.KASKO -> context.getString(R.string.notifications_insurance_kasko)
-            InsuranceType.CUSTOM ->
-                insurance.customTypeLabel ?: context.getString(R.string.notifications_insurance_custom)
+        when (insurance.typeName) {
+            InsuranceTypeNames.OSAGO -> context.getString(R.string.notifications_insurance_osago)
+            InsuranceTypeNames.KASKO -> context.getString(R.string.notifications_insurance_kasko)
+            else ->
+                insurance.typeName.ifBlank { context.getString(R.string.notifications_insurance_custom) }
         }
 
     private companion object {

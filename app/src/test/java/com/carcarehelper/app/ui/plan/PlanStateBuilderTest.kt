@@ -2,7 +2,6 @@ package com.carcarehelper.app.ui.plan
 
 import com.carcarehelper.app.core.wear.WearThreshold
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.OdometerEntryEntity
 import com.carcarehelper.app.data.db.entity.PartEntity
 import com.carcarehelper.app.data.db.entity.PartStatus
@@ -37,7 +36,7 @@ class PlanStateBuilderTest {
         )
 
     private fun expiringPolicy(id: Long = 1L): InsuranceEntity =
-        InsuranceEntity(id = id, vehicleId = 1L, type = InsuranceType.OSAGO, endEpochDay = today.toEpochDay() + 10)
+        InsuranceEntity(id = id, vehicleId = 1L, typeName = "OSAGO", endEpochDay = today.toEpochDay() + 10)
 
     private fun build(decisions: Map<String, ReminderDecision> = emptyMap()): PlanUiState =
         buildPlanUiState(

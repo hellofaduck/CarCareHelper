@@ -3,7 +3,6 @@ package com.carcarehelper.app.data.db
 import androidx.room.Room
 import com.carcarehelper.app.data.db.dao.InsuranceDao
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -50,7 +49,7 @@ class InsuranceDaoTest {
     private fun policy(endEpochDay: Long) =
         InsuranceEntity(
             vehicleId = vehicleId,
-            type = InsuranceType.OSAGO,
+            typeName = "OSAGO",
             insurer = "Ingosstrakh",
             startEpochDay = endEpochDay - 365,
             endEpochDay = endEpochDay,
@@ -77,7 +76,7 @@ class InsuranceDaoTest {
             vehicleId = insertVehicle()
             val id = dao.upsert(policy(endEpochDay = 20_300))
 
-            assertEquals(InsuranceType.OSAGO, dao.getById(id)?.type)
+            assertEquals("OSAGO", dao.getById(id)?.typeName)
 
             dao.deleteById(id)
 

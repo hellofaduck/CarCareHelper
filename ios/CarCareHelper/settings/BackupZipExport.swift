@@ -272,8 +272,7 @@ enum BackupZipExport {
             InsuranceRow(
                 id: insurance.id,
                 vehicleId: insurance.vehicleId,
-                type: insurance.type.name,
-                customTypeLabel: insurance.customTypeLabel,
+                typeName: insurance.typeName,
                 insurer: insurance.insurer,
                 policyNumber: insurance.policyNumber,
                 startEpochDay: insurance.startEpochDay,

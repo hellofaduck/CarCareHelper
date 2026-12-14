@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import com.carcarehelper.app.core.reminders.Reminder
 import com.carcarehelper.app.data.db.CarCareDatabase
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.PartStatus
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceStatus
 import com.carcarehelper.app.data.repository.AttachmentRepository
@@ -167,7 +166,7 @@ class PlanReminderActionsTest {
             insuranceRepository.save(
                 InsuranceParams(
                     vehicleId = vehicleId,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     insurer = "Ingos",
                     endEpochDay =
                         LocalDate.now().toEpochDay() + 10,
@@ -223,7 +222,7 @@ class PlanReminderActionsTest {
             insuranceRepository.save(
                 InsuranceParams(
                     vehicleId = vehicleId,
-                    type = InsuranceType.KASKO,
+                    typeName = "KASKO",
                     endEpochDay =
                         LocalDate.now().toEpochDay() - 2,
                 ),

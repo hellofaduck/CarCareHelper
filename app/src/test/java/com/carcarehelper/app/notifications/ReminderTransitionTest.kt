@@ -7,7 +7,6 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -65,7 +64,7 @@ class ReminderTransitionTest {
                 InsuranceEntity(
                     id = 1L,
                     vehicleId = 1L,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     endEpochDay = LocalDate.now().toEpochDay() + 200,
                 ),
             )
@@ -82,7 +81,7 @@ class ReminderTransitionTest {
                 InsuranceEntity(
                     id = 1L,
                     vehicleId = 1L,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     endEpochDay = LocalDate.now().toEpochDay() + 10,
                 ),
             )
@@ -174,7 +173,7 @@ class ReminderTransitionTest {
                 InsuranceEntity(
                     id = 1L,
                     vehicleId = 1L,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     endEpochDay = LocalDate.now().toEpochDay() + 200,
                 ),
             )

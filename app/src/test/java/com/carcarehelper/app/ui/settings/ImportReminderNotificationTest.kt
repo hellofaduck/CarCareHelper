@@ -30,7 +30,6 @@ import com.carcarehelper.app.backup.StagedRestore
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.RoomDatabaseBackup
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 import com.carcarehelper.app.data.importing.LegacyImporter
 import com.carcarehelper.app.data.importing.MyCarImportRepositories
@@ -341,7 +340,7 @@ class ImportReminderNotificationTest {
             database.insuranceDao().upsert(
                 InsuranceEntity(
                     vehicleId = vehicleId,
-                    type = InsuranceType.OSAGO,
+                    typeName = "OSAGO",
                     endEpochDay = LocalDate.now().toEpochDay() - 10,
                 ),
             )

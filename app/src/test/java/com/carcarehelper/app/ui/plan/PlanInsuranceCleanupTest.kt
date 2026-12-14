@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.db.entity.AttachmentOwnerType
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import com.carcarehelper.app.data.repository.AttachmentParams
 import com.carcarehelper.app.data.repository.AttachmentRepository
 import com.carcarehelper.app.data.repository.InsuranceParams
@@ -110,7 +109,7 @@ class PlanInsuranceCleanupTest {
                 insuranceRepository.save(
                     InsuranceParams(
                         vehicleId = vehicleId,
-                        type = InsuranceType.OSAGO,
+                        typeName = "OSAGO",
                         endEpochDay = 21_000,
                     ),
                 )
@@ -155,7 +154,7 @@ class PlanInsuranceCleanupTest {
                 insuranceRepository.save(
                     InsuranceParams(
                         vehicleId = vehicleId,
-                        type = InsuranceType.OSAGO,
+                        typeName = "OSAGO",
                         endEpochDay = 21_000,
                     ),
                 )
@@ -163,7 +162,7 @@ class PlanInsuranceCleanupTest {
                 insuranceRepository.save(
                     InsuranceParams(
                         vehicleId = vehicleId,
-                        type = InsuranceType.KASKO,
+                        typeName = "KASKO",
                         endEpochDay = 21_100,
                     ),
                 )

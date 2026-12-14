@@ -2,15 +2,14 @@ package com.carcarehelper.app.data.repository
 
 import com.carcarehelper.app.data.db.dao.InsuranceDao
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
 import kotlinx.coroutines.flow.Flow
 
 /** Params for creating or updating an insurance policy; [id] == 0 inserts a new row. */
 data class InsuranceParams(
     val id: Long = 0L,
     val vehicleId: Long,
-    val type: InsuranceType,
-    val customTypeLabel: String? = null,
+    /** Stock [com.carcarehelper.app.data.db.entity.InsuranceTypeNames] id or the user-named kind. */
+    val typeName: String,
     val insurer: String? = null,
     val policyNumber: String? = null,
     val startEpochDay: Long? = null,
@@ -42,8 +41,7 @@ private fun InsuranceParams.toEntity() =
     InsuranceEntity(
         id = id,
         vehicleId = vehicleId,
-        type = type,
-        customTypeLabel = customTypeLabel,
+        typeName = typeName,
         insurer = insurer,
         policyNumber = policyNumber,
         startEpochDay = startEpochDay,

@@ -8,7 +8,7 @@ import com.carcarehelper.app.core.reminders.Reminder
 import com.carcarehelper.app.data.db.entity.AttachmentEntity
 import com.carcarehelper.app.data.db.entity.AttachmentOwnerType
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import com.carcarehelper.app.data.db.entity.PartEntity
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceStatus
@@ -90,8 +90,8 @@ data class PresetFormInput(
 
 /** An insurance policy as entered in [InsuranceFormDialog]. */
 data class InsuranceFormInput(
-    val type: InsuranceType,
-    val customTypeLabel: String? = null,
+    /** Stock [InsuranceTypeNames] id or the user-named kind, trimmed non-blank. */
+    val typeName: String,
     val insurer: String? = null,
     val policyNumber: String? = null,
     val startEpochDay: Long? = null,
@@ -313,8 +313,7 @@ class PlanViewModel(
                 InsuranceParams(
                     id = editingId ?: 0L,
                     vehicleId = vehicleId,
-                    type = input.type,
-                    customTypeLabel = input.customTypeLabel,
+                    typeName = input.typeName,
                     insurer = input.insurer,
                     policyNumber = input.policyNumber,
                     startEpochDay = input.startEpochDay,

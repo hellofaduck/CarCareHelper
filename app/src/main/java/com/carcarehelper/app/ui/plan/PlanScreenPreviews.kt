@@ -6,7 +6,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.carcarehelper.app.core.reminders.Reminder
 import com.carcarehelper.app.core.wear.WearThreshold
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceStatus
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
@@ -75,7 +75,7 @@ private val PREVIEW_STATE =
                 InsuranceEntity(
                     id = 1L,
                     vehicleId = 1L,
-                    type = InsuranceType.OSAGO,
+                    typeName = InsuranceTypeNames.OSAGO,
                     insurer = "Ингосстрах",
                     policyNumber = "ХХХ 0123456789",
                     endEpochDay = 20_965,
@@ -224,7 +224,7 @@ private fun InsuranceListItemPreview() {
                 InsuranceEntity(
                     id = 1L,
                     vehicleId = 1L,
-                    type = InsuranceType.OSAGO,
+                    typeName = InsuranceTypeNames.OSAGO,
                     insurer = "Ингосстрах",
                     policyNumber = "ХХХ 0123456789",
                     endEpochDay = LocalDate.now().toEpochDay() + 12,

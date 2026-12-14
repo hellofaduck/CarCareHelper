@@ -40,7 +40,7 @@ import com.carcarehelper.app.R
 import com.carcarehelper.app.data.db.entity.AttachmentEntity
 import com.carcarehelper.app.data.db.entity.AttachmentOwnerType
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
-import com.carcarehelper.app.data.db.entity.InsuranceType
+import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
 import com.carcarehelper.app.ui.parts.DeleteConfirmDialog
 import com.carcarehelper.app.ui.profile.AttachmentThumb
 import com.carcarehelper.app.ui.profile.AttachmentViewerDialog
@@ -196,7 +196,7 @@ private fun LabeledTextField(
     )
 }
 
-/** Type dropdown (ОСАГО/КАСКО/other) with the custom label field when needed. */
+/** Type dropdown (ОСАГО/КАСКО/own name) with the name field when needed. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InsuranceTypeField(
@@ -210,7 +210,7 @@ private fun InsuranceTypeField(
             onExpandedChange = { typeMenuExpanded = it },
         ) {
             OutlinedTextField(
-                value = insuranceTypeLabel(form.type, form.customLabel),
+                value = insuranceTypeOptionLabel(form.typeOption, form.customLabel),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.insurance_field_type)) },
@@ -226,18 +226,18 @@ private fun InsuranceTypeField(
                 expanded = typeMenuExpanded,
                 onDismissRequest = { typeMenuExpanded = false },
             ) {
-                InsuranceType.entries.forEach { option ->
+                InsuranceTypeOption.entries.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(insuranceTypeLabel(option, form.customLabel)) },
+                        text = { Text(insuranceTypeOptionLabel(option, form.customLabel)) },
                         onClick = {
-                            form.type = option
+                            form.typeOption = option
                             typeMenuExpanded = false
                         },
                     )
                 }
             }
         }
-        if (form.type == InsuranceType.CUSTOM) {
+        if (form.typeOption == InsuranceTypeOption.CUSTOM) {
             OutlinedTextField(
                 value = form.customLabel,
                 onValueChange = {
@@ -376,17 +376,29 @@ private fun InsuranceDocumentsSection(
     }
 }
 
-/** Display text of an insurance type; custom falls back to its label. */
+/**
+ * Display text of a persisted policy kind: the stock ids localize, a
+ * user-named kind shows its own name, blank falls back to the generic label.
+ */
 @Composable
-internal fun insuranceTypeLabel(
-    type: InsuranceType,
+internal fun insuranceTypeLabel(typeName: String): String =
+    when (typeName) {
+        InsuranceTypeNames.OSAGO -> stringResource(R.string.insurance_type_osago)
+        InsuranceTypeNames.KASKO -> stringResource(R.string.insurance_type_kasko)
+        else -> typeName.ifBlank { stringResource(R.string.insurance_type_custom) }
+    }
+
+/** The same display decision for the form's picker: option plus typed label. */
+@Composable
+private fun insuranceTypeOptionLabel(
+    option: InsuranceTypeOption,
     customLabel: String,
 ): String =
-    when (type) {
-        InsuranceType.OSAGO -> stringResource(R.string.insurance_type_osago)
-        InsuranceType.KASKO -> stringResource(R.string.insurance_type_kasko)
-        InsuranceType.CUSTOM ->
-            customLabel.ifBlank { stringResource(R.string.insurance_type_custom) }
+    when (option) {
+        InsuranceTypeOption.OSAGO -> stringResource(R.string.insurance_type_osago)
+        InsuranceTypeOption.KASKO -> stringResource(R.string.insurance_type_kasko)
+        InsuranceTypeOption.CUSTOM ->
+            customLabel.trim().ifBlank { stringResource(R.string.insurance_type_custom) }
     }
 
 private const val MAX_THUMBS = 4
@@ -417,7 +429,7 @@ private fun InsuranceFormDialogEditPreview() {
                 InsuranceEntity(
                     id = 1L,
                     vehicleId = 1L,
-                    type = InsuranceType.OSAGO,
+                    typeName = InsuranceTypeNames.OSAGO,
                     insurer = "Ингосстрах",
                     policyNumber = "ХХХ 0123456789",
                     startEpochDay = 20_600,

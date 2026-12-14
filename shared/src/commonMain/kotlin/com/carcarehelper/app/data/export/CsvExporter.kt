@@ -112,12 +112,14 @@ data class ServicePresetRow(
     val mapsUrl: String?,
 )
 
-/** One `insurances.csv` row; [type] carries the app-side enum name. */
+/**
+ * One `insurances.csv` row; [typeName] is the persisted kind — the stable
+ * stock id (OSAGO/KASKO) or the user-named kind verbatim.
+ */
 data class InsuranceRow(
     val id: Long,
     val vehicleId: Long,
-    val type: String,
-    val customTypeLabel: String?,
+    val typeName: String,
     val insurer: String?,
     val policyNumber: String?,
     val startEpochDay: Long?,
@@ -383,8 +385,7 @@ object CsvExporter {
         listOf(
             "id",
             "vehicleId",
-            "type",
-            "customTypeLabel",
+            "typeName",
             "insurer",
             "policyNumber",
             "startDate",
@@ -396,8 +397,7 @@ object CsvExporter {
             listOf(
                 insurance.id.toString(),
                 insurance.vehicleId.toString(),
-                insurance.type,
-                CsvTable.txt(insurance.customTypeLabel),
+                insurance.typeName,
                 CsvTable.txt(insurance.insurer),
                 CsvTable.txt(insurance.policyNumber),
                 CsvTable.date(insurance.startEpochDay),

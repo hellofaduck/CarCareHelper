@@ -793,8 +793,7 @@ final class PlanViewModel {
                 try await repository.save(params: InsuranceParams(
                     id: input.id,
                     vehicleId: vehicleId,
-                    type: input.kind.kotlinType,
-                    customTypeLabel: input.customTypeLabel,
+                    typeName: input.typeName,
                     insurer: input.insurer,
                     policyNumber: input.policyNumber,
                     startEpochDay: input.startEpochDay.map { KotlinLong(longLong: $0) },
