@@ -189,12 +189,22 @@ class ProfileViewModelDeleteTest {
             val keepPartId =
                 PartRepository(database.partDao())
                     .save(
-                        PartParams(vehicleId = keepId, name = "Wipers", installedEpochDay = 20_000, intervalKm = 10_000),
+                        PartParams(
+                            vehicleId = keepId,
+                            name = "Wipers",
+                            installedEpochDay = 20_000,
+                            intervalKm = 10_000,
+                        ),
                     )
             val doomedPartId =
                 PartRepository(database.partDao())
                     .save(
-                        PartParams(vehicleId = doomedId, name = "Belts", installedEpochDay = 20_000, intervalKm = 10_000),
+                        PartParams(
+                            vehicleId = doomedId,
+                            name = "Belts",
+                            installedEpochDay = 20_000,
+                            intervalKm = 10_000,
+                        ),
                     )
             selectionStore.setSelectedVehicleId(doomedId)
             val doomed = vehicleRepository.getById(doomedId) ?: error("missing")

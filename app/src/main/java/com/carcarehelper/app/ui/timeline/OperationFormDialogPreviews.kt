@@ -29,7 +29,7 @@ private fun OperationFormDialogPreview() {
                     presets =
                         listOf(
                             ServicePresetEntity(id = 1L, name = "Автосервис на Садовой"),
-                            ServicePresetEntity(id = 2L, name = "Гараж у Димы"),
+                            ServicePresetEntity(id = 2L, name = "Гараж на Садовой"),
                         ),
                 ),
             defaults =

@@ -62,9 +62,9 @@ class ServicePresetDaoTest {
     @Test
     fun upsert_updatesTheSameRow_andClearsMapsUrlBackToNull() {
         runTest {
-            val id = dao.upsert(ServicePresetEntity(name = "Гараж у Димы", mapsUrl = "https://yandex.ru/maps/"))
+            val id = dao.upsert(ServicePresetEntity(name = "Гараж на Садовой", mapsUrl = "https://yandex.ru/maps/"))
 
-            dao.upsert(ServicePresetEntity(id = id, name = "Гараж у Димы", typicalWork = "Замена масла"))
+            dao.upsert(ServicePresetEntity(id = id, name = "Гараж на Садовой", typicalWork = "Замена масла"))
 
             val updated = dao.getById(id) ?: error("preset gone")
             assertEquals(id, updated.id)
@@ -77,7 +77,7 @@ class ServicePresetDaoTest {
     @Test
     fun deleteById_removesTheRow() {
         runTest {
-            val id = dao.upsert(ServicePresetEntity(name = "Гараж у Димы"))
+            val id = dao.upsert(ServicePresetEntity(name = "Гараж на Садовой"))
 
             dao.deleteById(id)
 

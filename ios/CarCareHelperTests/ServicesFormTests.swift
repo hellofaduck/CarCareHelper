@@ -77,14 +77,14 @@ struct ServicesFormTests {
         let state = ServicesPresetFormState(
             editing: ServicePresetEntity(
                 id: 7,
-                name: "Гараж у Димы",
+                name: "Гараж на Садовой",
                 contact: "+7 900 000-00-00",
                 address: nil,
                 typicalWork: "Замена масла",
                 mapsUrl: nil,
             )
         )
-        #expect(state.name == "Гараж у Димы")
+        #expect(state.name == "Гараж на Садовой")
         #expect(state.contact == "+7 900 000-00-00")
         #expect(state.address == "")
         #expect(state.typicalWork == "Замена масла")

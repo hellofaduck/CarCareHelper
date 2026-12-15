@@ -71,7 +71,7 @@ private fun ProfileContentWithDataPreview() {
                             totalCost = 186_500,
                             byYear = listOf(2026 to 46_500),
                             topCategories = listOf("MAINTENANCE" to 120_000),
-                            topPlaces = listOf("Гараж у Димы" to 120_000),
+                            topPlaces = listOf("Гараж на Садовой" to 120_000),
                             mileageLoggedKm = 20_000,
                         ),
                 ),

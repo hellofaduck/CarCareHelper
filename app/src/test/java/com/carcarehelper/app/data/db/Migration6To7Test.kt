@@ -69,7 +69,7 @@ class Migration6To7Test {
                 // The preset from v6 survived with its fields; the new column
                 // reads NULL for pre-existing rows.
                 val survived = database.servicePresetDao().getById(PRESET_ID) ?: error("preset lost")
-                assertEquals("Гараж у Димы", survived.name)
+                assertEquals("Гараж на Садовой", survived.name)
                 assertEquals("+7 900 000-00-00", survived.contact)
                 assertEquals("ул. Садовая, 1", survived.address)
                 assertNull(survived.mapsUrl)
@@ -104,7 +104,7 @@ class Migration6To7Test {
             )
             it.execSQL(
                 "INSERT INTO `service_presets` (`id`, `name`, `contact`, `address`, `typicalWork`) VALUES " +
-                    "($PRESET_ID, 'Гараж у Димы', '+7 900 000-00-00', 'ул. Садовая, 1', NULL)",
+                    "($PRESET_ID, 'Гараж на Садовой', '+7 900 000-00-00', 'ул. Садовая, 1', NULL)",
             )
             it.version = 6
         }

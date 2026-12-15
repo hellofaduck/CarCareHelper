@@ -97,7 +97,7 @@ class PlanCardDisplayTest {
                             notes = "  Фильтры закуплены  ",
                         ).copy(presetId = 1L),
                     ),
-                presets = listOf(ServicePresetEntity(id = 1L, name = "Гараж у Димы")),
+                presets = listOf(ServicePresetEntity(id = 1L, name = "Гараж на Садовой")),
             )
         composeRule.setContent {
             CarCareHelperTheme {
@@ -114,7 +114,7 @@ class PlanCardDisplayTest {
             "due ${formatEpochDay(today.plusDays(10).toEpochDay())} · due at ${formatNumber(150_000)} km"
         composeRule.onNodeWithText(dueLine).assertIsDisplayed()
         // The preset/service name stays off the card (iOS parity)…
-        composeRule.onNodeWithText("Гараж у Димы").assertDoesNotExist()
+        composeRule.onNodeWithText("Гараж на Садовой").assertDoesNotExist()
         // …the trimmed notes render as a secondary line…
         composeRule.onNodeWithText("Фильтры закуплены").assertIsDisplayed()
         // …and the countdown accompanies a not-yet-overdue dated plan.

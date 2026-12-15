@@ -152,7 +152,7 @@ private fun VehicleStatsSectionPreview() {
                     byYear = listOf(2026 to 46_500, 2025 to 140_000),
                     kmByYear = listOf(2026 to 12_300, 2025 to 21_700),
                     topCategories = listOf("MAINTENANCE" to 120_000, "TIRE_SERVICE" to 36_500),
-                    topPlaces = listOf("Гараж у Димы" to 120_000),
+                    topPlaces = listOf("Гараж на Садовой" to 120_000),
                     mileageLoggedKm = 20_000,
                 ),
         )

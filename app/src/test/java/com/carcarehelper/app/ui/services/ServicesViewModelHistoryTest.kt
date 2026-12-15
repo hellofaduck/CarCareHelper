@@ -124,7 +124,7 @@ class ServicesViewModelHistoryTest {
             saveOperation(
                 vehicleId = vehicleAId,
                 title = "Другой сервис",
-                place = "Гараж у Димы",
+                place = "Гараж на Садовой",
                 epochDay = 20_060,
                 km = 119_000,
             )

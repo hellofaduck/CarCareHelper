@@ -176,7 +176,7 @@ private fun PresetFormDialogEditPreview() {
             editing =
                 ServicePresetEntity(
                     id = 1L,
-                    name = "Гараж у Димы",
+                    name = "Гараж на Садовой",
                     contact = "+7 900 000-00-00",
                     typicalWork = "Замена масла",
                     mapsUrl = "https://yandex.ru/maps/?pt=30.3,59.9&z=16",

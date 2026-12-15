@@ -256,7 +256,7 @@ class PlanScreenTest {
         composeRule.onNodeWithText("+ Plan").performClick()
         composeRule.onNodeWithText("Preset").performClick()
         composeRule.onNodeWithText("New preset…").performClick()
-        composeRule.onNodeWithText("Name").performTextInput("Гараж у Димы")
+        composeRule.onNodeWithText("Name").performTextInput("Гараж на Садовой")
         composeRule.onNodeWithText("Save").performClick()
 
         // The plan form reopens; open the preset picker and find the new preset.
@@ -265,9 +265,9 @@ class PlanScreenTest {
         }
         composeRule.onNodeWithText("Preset").performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodesWithText("Гараж у Димы").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Гараж на Садовой").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Гараж у Димы").assertIsDisplayed()
+        composeRule.onNodeWithText("Гараж на Садовой").assertIsDisplayed()
     }
 
     @Test
@@ -347,12 +347,12 @@ class PlanScreenTest {
         runTest {
             val vehicleId = seedVehicle()
             val presetId =
-                servicePresetRepository.save(ServicePresetParams(name = "Гараж у Димы"))
+                servicePresetRepository.save(ServicePresetParams(name = "Гараж на Садовой"))
             plannedMaintenanceRepository.save(
                 PlannedMaintenanceParams(
                     vehicleId = vehicleId,
                     presetId = presetId,
-                    title = "ТО у Димы",
+                    title = "ТО у дома",
                     dueEpochDay = LocalDate.now().plusDays(30).toEpochDay(),
                 ),
             )
@@ -366,9 +366,9 @@ class PlanScreenTest {
         composeRule.onNodeWithText("+ Plan").performClick()
         composeRule.onNodeWithText("Preset").performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodesWithText("Гараж у Димы").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Гараж на Садовой").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Гараж у Димы").performClick()
+        composeRule.onNodeWithText("Гараж на Садовой").performClick()
         composeRule.onNodeWithText("Edit preset").performClick()
 
         // The preset editor opens prefilled; deleting asks for confirmation.
@@ -387,7 +387,7 @@ class PlanScreenTest {
         }
         runTest {
             assertTrue(servicePresetRepository.getAll().isEmpty())
-            assertEquals("ТО у Димы", plannedMaintenanceRepository.getAll().single().title)
+            assertEquals("ТО у дома", plannedMaintenanceRepository.getAll().single().title)
         }
     }
 

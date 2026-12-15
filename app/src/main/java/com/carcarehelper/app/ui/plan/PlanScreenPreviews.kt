@@ -109,7 +109,7 @@ private val PREVIEW_STATE =
             listOf(
                 ServicePresetEntity(
                     id = 1L,
-                    name = "Гараж у Димы",
+                    name = "Гараж на Садовой",
                     contact = "+7 900 000-00-00",
                 ),
             ),
