@@ -39,6 +39,9 @@ xcuserdata/
 # Local agent session plans — private working notes, not part of the repo
 .zcode/plans/
 
+# Claude Code local state (settings.local.json, worktrees) — agent-private
+.claude/
+
 # Vendored agent skills whose upstream license is GPL-3.0 (copyleft,
 # incompatible with this Apache-2.0 repo) — local only, not redistributed.
 .zcode/skills/data-layer-footguns/
