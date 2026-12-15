@@ -33,16 +33,17 @@ import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeTimelineSettingsStore
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
+import com.carcarehelper.app.testing.CloseRoomAfterComposeRule
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -58,8 +59,23 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class TimelineScreenTest {
+    private val composeRule = createComposeRule()
+
+    /**
+     * The database closes only AFTER the compose rule fully finished — the
+     * outer RuleChain position guarantees that. Closing in @After races the
+     * UI instead: @After runs BEFORE the rule teardown, so the scenario, the
+     * ViewModel scope and the uiState collectors are still alive while the
+     * in-memory database goes away, and a save/delete chain or an
+     * invalidation re-query that STARTS after close() completed throws
+     * Room's IllegalStateException("Database is closed") — issue #25's
+     * teardown flake. See [CloseRoomAfterComposeRule].
+     */
     @get:Rule
-    val composeRule = createComposeRule()
+    val rules: RuleChain =
+        RuleChain
+            .outerRule(CloseRoomAfterComposeRule { if (::database.isInitialized) database else null })
+            .around(composeRule)
 
     private lateinit var database: CarCareDatabase
     private lateinit var vehicleRepository: VehicleRepository
@@ -81,14 +97,6 @@ class TimelineScreenTest {
         vehicleRepository = VehicleRepository(database.vehicleDao())
         odometerRepository = OdometerRepository(database.odometerDao())
         operationRepository = OperationRepository(database.operationDao())
-    }
-
-    @After
-    fun tearDown() {
-        // Drain pending recompositions (and the Room flow re-queries they
-        // await) BEFORE closing the database — same as ProfileScreenTest.
-        composeRule.runOnIdle { }
-        database.close()
     }
 
     @Test
@@ -533,6 +541,23 @@ class TimelineScreenTest {
         composeRule.onNodeWithText("Save").performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("Edit record").fetchSemanticsNodes().isEmpty()
+        }
+        // Dialog dismissal is NOT a write barrier: saveOperation runs
+        // fire-and-forget (TimelineViewModel.saveOperation), and the rows are
+        // byte-identical before and after the save, so the items read below
+        // cannot tell the two apart. Wait for the one observable marker the
+        // save writes — the derived total replacing the seeded null — before
+        // asserting on the rows (WRITE_TIMEOUT_MILLIS, same rationale as the
+        // odometer-entry waits).
+        composeRule.waitUntil(WRITE_TIMEOUT_MILLIS) {
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking {
+                operationRepository
+                    .observeAllForVehicle(seededVehicleId)
+                    .first()
+                    .single()
+                    .totalCost == 10_000L
+            }
         }
         runTest {
             val items = operationRepository.getItemsForOperation(seededOperationId)
