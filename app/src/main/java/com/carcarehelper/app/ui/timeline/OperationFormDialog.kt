@@ -39,6 +39,7 @@ import com.carcarehelper.app.R
 import com.carcarehelper.app.core.odometer.OdometerPoint
 import com.carcarehelper.app.core.odometer.OdometerStats
 import com.carcarehelper.app.data.db.entity.OperationCategory
+import com.carcarehelper.app.data.db.entity.OperationEntity
 import com.carcarehelper.app.data.db.entity.OperationItemEntity
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
 import com.carcarehelper.app.ui.parts.DateField
@@ -144,6 +145,7 @@ internal fun OperationFormDialog(
         ) { innerPadding ->
             OperationFormFields(
                 state = state,
+                editing = editing,
                 odometerPoints = defaults.odometerPoints,
                 presets = presets,
                 modifier = Modifier.padding(innerPadding),
@@ -166,12 +168,20 @@ internal fun OperationFormDialog(
 @Composable
 private fun OperationFormFields(
     state: OperationFormState,
+    editing: OperationEntity?,
     odometerPoints: List<OdometerPoint>,
     presets: List<ServicePresetEntity>,
     modifier: Modifier = Modifier,
 ) {
     val odometerKm = state.odometerKm
-    val belowLast = odometerKm != null && !OdometerStats.isValidNewEntry(odometerPoints, odometerKm)
+    // The below-last check is a NEW-entry typo guard: an edited record can
+    // legitimately sit below the latest reading (any older record does), so
+    // the warning only shows in create mode. The fresh-reading dialog
+    // (UpdateOdometerDialog) keeps its own warning — it is always a new entry.
+    val belowLast =
+        editing == null &&
+            odometerKm != null &&
+            !OdometerStats.isValidNewEntry(odometerPoints, odometerKm)
     val derivedTotal = state.derivedTotal
 
     Column(

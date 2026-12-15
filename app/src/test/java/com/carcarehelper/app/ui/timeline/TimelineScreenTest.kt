@@ -169,6 +169,41 @@ class TimelineScreenTest {
     }
 
     @Test
+    fun operationEdit_odometerBelowLast_showsNoWarning() {
+        runTest {
+            seedVehicleWithOdometer()
+            // A legitimate historical record below the latest reading (100_000).
+            operationRepository.save(
+                OperationParams(
+                    vehicleId = seededVehicleId,
+                    epochDay = LocalDate.now().minusDays(30).toEpochDay(),
+                    odometerKm = 60_000,
+                    category = OperationCategory.MAINTENANCE,
+                    title = "Oil change",
+                ),
+            )
+        }
+        setTimelineContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Oil change").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Oil change").performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Edit record").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The prefilled 60 000 sits below the latest reading, but this is an
+        // EDIT of an older record — the below-last warning is a NEW-entry
+        // typo guard and must stay quiet.
+        composeRule.onNodeWithText("Below the last reading", substring = true).assertDoesNotExist()
+
+        // Retyping an even lower mileage in the edit form must not summon it.
+        composeRule.onNodeWithText("Odometer, km (optional)").performTextClearance()
+        composeRule.onNodeWithText("Odometer, km (optional)").performTextInput("30000")
+        composeRule.onNodeWithText("Below the last reading", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun operationRow_click_opensEditFormPrefilled() {
         runTest {
             seedVehicleWithOdometer()
