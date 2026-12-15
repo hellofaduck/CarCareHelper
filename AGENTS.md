@@ -29,9 +29,6 @@ Strategic scope lives in `docs/product.md`; publishing notes in `docs/PUBLISHING
 4. **Dependencies** only through `gradle/libs.versions.toml` (pinned). After adding
    one, run `scripts/scan.sh`.
 5. **Commits**: Conventional Commits. Run `scripts/check.sh` before committing.
-   Commits whose code was authored in agentic sessions carry the trailer
-   `Co-authored-by: GLM <noreply@z.ai>` (the AI coding model behind the
-   `flash-developer` subagents — see the Contributors section in README).
 6. **Development work goes through the `flash-developer` subagents** (the
    user-level ZCode subagent on GLM-5.3-Flash, defined in the client's
    Settings → Subagents). The agent is **language-agnostic** — Kotlin, Swift,
