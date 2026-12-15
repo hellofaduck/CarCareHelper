@@ -352,7 +352,7 @@ struct VehicleProfileFormView: View {
     /// The form's failure log — the ProfileViewModel convention (category
     /// "profile", failures surface in the log, not in catalog strings).
     private static let viewerLogger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "profile",
     )
 

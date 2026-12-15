@@ -270,7 +270,7 @@ final class TimelineViewModel {
     private var odometerArrived = false
 
     private let logger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "timeline",
     )
 

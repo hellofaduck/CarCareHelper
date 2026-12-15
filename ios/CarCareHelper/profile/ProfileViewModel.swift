@@ -301,7 +301,7 @@ final class ProfileViewModel {
     private var odometerEntries: [OdometerEntryEntity] = []
 
     private let logger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "profile",
     )
 

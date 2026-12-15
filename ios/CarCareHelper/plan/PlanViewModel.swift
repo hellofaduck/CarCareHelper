@@ -435,7 +435,7 @@ final class PlanViewModel {
     private var oilOverview: OilOverview?
 
     private let logger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "plan",
     )
 

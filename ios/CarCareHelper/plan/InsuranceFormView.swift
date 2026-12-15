@@ -698,7 +698,7 @@ struct InsuranceFormView: View {
     /// The sheet's failure log — the PlanViewModel convention (category
     /// "plan", failures surface in the log, not in catalog strings).
     private static let viewerLogger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "plan",
     )
 

@@ -470,7 +470,7 @@ final class PartsViewModel {
     private var tireEvents: [TireSetEventEntity] = []
 
     private let logger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "parts",
     )
 

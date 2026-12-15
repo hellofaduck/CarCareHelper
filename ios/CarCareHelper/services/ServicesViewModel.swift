@@ -36,7 +36,7 @@ final class ServicesViewModel {
     private var operations: [OperationEntity] = []
 
     private let logger = Logger(
-        subsystem: "com.carcarehelper.app.ios",
+        subsystem: "com.carcarehelper.app",
         category: "services",
     )
 
