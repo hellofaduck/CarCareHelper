@@ -1,0 +1,20 @@
+# Template for the LOCAL denylist — copy this, never commit the real file.
+#
+#   mkdir -p docs-private
+#   cp scripts/sanitize-denylist.example docs-private/sanitize-denylist.txt
+#
+# Format: one extended regex (ERE, grep -E) per line, matched
+# case-insensitively against file contents; blank lines and '#' comments are
+# ignored. UTF-8 patterns (Cyrillic included) work. Keep patterns specific —
+# every match blocks a push. The real file stays local (docs-private/ is
+# gitignored): its patterns name exactly the things that must never appear in
+# this public repo. See docs/PRIVACY-HYGIENE.md §3 and scripts/sanitize-check.sh.
+#
+# Placeholders only — replace with your own repo-specific patterns:
+\bMyCompanyName\b
+\bTEAMIDXXXXXX\b
+#\bВнутреннееНазваниеПроекта\b
+#
+# NOTE: a pattern equal to the operator name (\bnuma\b) is allowed by a
+# documented exception in docs/store-listing.md and website/privacy.html
+# (public by design) — see pattern_is_excepted in scripts/sanitize-check.sh.

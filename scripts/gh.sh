@@ -8,6 +8,11 @@
 #   scripts/gh.sh git <git-cmd>              # git in-container, gh credentials
 #   scripts/gh.sh <any gh command>           # passthrough (issue, release, …)
 #
+# Push gate (docs/PRIVACY-HYGIENE.md §3): any command that pushes (word
+# "push" among the args) first runs scripts/sanitize-check.sh and is refused
+# if it reports findings. Force flags (--force / -f / --force-with-lease)
+# additionally require SANITIZE_ALLOW_FORCE=1 — owner approval only.
+#
 # One-time auth — put a PAT into a file OUTSIDE the repo (never committed;
 # compose mounts it as an optional env_file):
 #   mkdir -p ~/.config/carcarehelper
@@ -18,6 +23,32 @@ cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "push" ]; then
   set -- git push origin HEAD
+fi
+
+# Push gate: sanitize before anything leaves the machine (before the token
+# check on purpose — refusals must not depend on auth state).
+is_push=0
+force_flag=0
+for arg in "$@"; do
+  case " $arg " in
+    *" push "*) is_push=1 ;;
+    *" -f "*) force_flag=1 ;;
+  esac
+  case "$arg" in
+    *--force*) force_flag=1 ;;
+  esac
+done
+
+if [ "$is_push" -eq 1 ]; then
+  if [ "$force_flag" -eq 1 ] && [ "${SANITIZE_ALLOW_FORCE:-0}" != "1" ]; then
+    echo "scripts/gh.sh: force push requires owner approval; set SANITIZE_ALLOW_FORCE=1 after explicit confirmation" >&2
+    exit 1
+  fi
+  echo "==> sanitize gate (docs/PRIVACY-HYGIENE.md §3)"
+  if ! scripts/sanitize-check.sh; then
+    echo "scripts/gh.sh: push refused — sanitize-check reported problems above" >&2
+    exit 1
+  fi
 fi
 
 if [ -z "${GH_TOKEN:-}" ] && [ ! -f "${HOME}/.config/carcarehelper/gh.env" ]; then
