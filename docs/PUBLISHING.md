@@ -88,6 +88,9 @@ Scopes needed: `repo` + `workflow` (refresh with `gh auth refresh -s workflow`).
 Note: this Docker daemon cannot pull from ghcr.io at all ("denied" on every
 tag) — Docker Hub images only. Annotated tags: create on the HOST (the
 container git has no identity configured).
+`gh.sh` refuses any push that fails `scripts/sanitize-check.sh`, and force
+pushes need `SANITIZE_ALLOW_FORCE=1` (owner-approved only) — see
+[PRIVACY-HYGIENE.md](PRIVACY-HYGIENE.md).
 
 ## Versioning
 
@@ -142,7 +145,7 @@ them above the `## Installation` heading if that bothers.
 ## Auto-update (updater contracts)
 
 There are no product flavors today: the app ships as a single APK (the
-planned github/play split for the Play release — private store-release
+planned github/play split for the Play release — the private release
 plan §5.2 — will change this). Auto-update is
 **off by default** — a Settings toggle «Автоматическое обновление с GitHub»
 (its supporting text states the once-a-day check) enables a silent daily
@@ -153,7 +156,7 @@ The APK declares five permissions, all justified right in the main manifest:
 `POST_NOTIFICATIONS` and `READ_CALENDAR`/`WRITE_CALENDAR` for reminders and
 the calendar hand-off, plus `INTERNET` and `REQUEST_INSTALL_PACKAGES` for the
 updater (the planned play flavor strips the updater pair — see the private
-store-release plan §5.2). The updater contacts ONLY
+release plan §5.2). The updater contacts ONLY
 `api.github.com`
 (release check + APK asset download), only for this app's own updates, and
 installation always goes through the system installer with user confirmation.

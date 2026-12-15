@@ -49,6 +49,16 @@ Strategic scope lives in `docs/product.md`; publishing notes in `docs/PUBLISHING
    is fixed, close the issue with the fixing commit hash. The owner's
    «создай туду»/«добавь в туду» likewise means "create a GitHub issue" —
    follow the `.zcode/skills/todo-to-issue` skill.
+8. **Privacy hygiene — see `docs/PRIVACY-HYGIENE.md`**. Business/commercial
+   docs (seller identity, account provisioning, company specifics) live in
+   the local gitignored `docs-private/`, never in this repo; engineering
+   contracts stay public. Every push goes through `scripts/gh.sh`, which
+   refuses to push if `scripts/sanitize-check.sh` fails (generic PII
+   patterns + the local denylist `docs-private/sanitize-denylist.txt` +
+   forbidden tracked paths). Force pushes / history rewrites are
+   owner-approved only (`SANITIZE_ALLOW_FORCE=1` after explicit
+   confirmation). After cloning, run `scripts/hooks-install.sh` once for the
+   host-side pre-push guard.
 
 ## Project skills (`.zcode/skills/`)
 
@@ -87,7 +97,11 @@ scripts/install.sh      # install debug APK on emulator/device + launch (host ad
 scripts/ios-build.sh    # iOS app for the simulator (host: version sync + xcodegen + xcodebuild)
 scripts/ios-check.sh    # iOS build + Swift Testing unit tests (host)
 scripts/gh.sh           # GitHub ops in Docker (gh + git): push, issues, releases;
-                        # one-time GH_TOKEN in ~/.config/carcarehelper/gh.env
+                        # one-time GH_TOKEN in ~/.config/carcarehelper/gh.env;
+                        # push gate: scripts/sanitize-check.sh must pass
+scripts/sanitize-check.sh  # privacy scan: PII patterns + local denylist +
+                        # forbidden tracked paths (docs/PRIVACY-HYGIENE.md)
+scripts/hooks-install.sh  # one-time: enable .githooks/pre-push on this clone
 BUILDER_ARCH=amd64 scripts/build.sh   # Rosetta fallback (arm64 breakage only)
 ```
 
