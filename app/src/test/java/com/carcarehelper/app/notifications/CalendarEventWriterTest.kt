@@ -62,6 +62,33 @@ class CalendarEventWriterTest {
     }
 
     @Test
+    fun rescheduledOverdueReminder_landsOnTheChosenDay() {
+        // Issue #29: for an overdue reminder the picker hands the CHOSEN day
+        // over as the reminder's dueAtEpochDay (a copy with the new day); the
+        // writer turns that into an all-day event on the chosen day — a past
+        // one being legitimate (the work was due back then).
+        grantCalendarPermissions()
+        provider.calendarsCursor = singleCalendarCursor()
+        val chosenDay = LocalDate.now().toEpochDay() - 5
+
+        val result =
+            CalendarEventWriter.insertEventResult(
+                appContext,
+                reminderWithDueDay(chosenDay),
+            )
+
+        assertEquals(CalendarInsertResult.Success, result)
+        val values = provider.insertedValues.single()
+        assertEquals(1, values.getAsInteger(CalendarContract.Events.ALL_DAY))
+        assertEquals(chosenDay * MILLIS_PER_DAY, values.getAsLong(CalendarContract.Events.DTSTART))
+        assertEquals(
+            (chosenDay + 1) * MILLIS_PER_DAY,
+            values.getAsLong(CalendarContract.Events.DTEND),
+        )
+        assertEquals("UTC", values.getAsString(CalendarContract.Events.EVENT_TIMEZONE))
+    }
+
+    @Test
     fun kmBasedReminderBecomesTimedEventAtTenLocal() {
         grantCalendarPermissions()
         provider.calendarsCursor = singleCalendarCursor()

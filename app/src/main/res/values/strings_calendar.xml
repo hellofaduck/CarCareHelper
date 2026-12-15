@@ -7,4 +7,8 @@
     <string name="calendar_insert_error_no_calendar">Couldn\'t add the event: no writable calendar. Add or enable one (for example, sign in to an account in the Calendar app) and tap the notification again.</string>
     <string name="calendar_insert_error_generic">Couldn\'t add the event: the calendar rejected it. Try again.</string>
     <string name="calendar_insert_error_stale">Couldn\'t add the event: the notification action expired. Try again from the notification.</string>
+    <!-- Overdue reminder flow: the «в календарь» tap first asks which day the
+         event should carry (the picker is prefilled with today). -->
+    <string name="calendar_reschedule_title">Reschedule to…</string>
+    <string name="calendar_reschedule_confirm">Add</string>
 </resources>

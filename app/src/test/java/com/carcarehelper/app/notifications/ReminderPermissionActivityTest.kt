@@ -5,6 +5,8 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
+import android.provider.CalendarContract
 import android.provider.Settings
 import com.carcarehelper.app.R
 import com.carcarehelper.app.core.reminders.Reminder
@@ -21,7 +23,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
+import java.time.LocalDate
 
 /**
  * The permission activity must survive recreation while the system permission
@@ -234,6 +238,49 @@ class ReminderPermissionActivityTest {
         assertEquals(1, shadowOf(notificationManager).allNotifications.size)
     }
 
+    @Test
+    fun overdueReminderWithPermission_opensReschedulePickerInsteadOfInserting() {
+        // Issue #29: the due day is already in the past — nothing must be
+        // inserted until the user picks the day; the notification stays so the
+        // action remains retryable while the picker is up.
+        grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val overdue = reminder.copy(dueAtEpochDay = LocalDate.now().toEpochDay() - 1)
+        ReminderNotifier.postReminder(appContext, overdue)
+        grantCalendarPermissions()
+        val controller =
+            Robolectric
+                .buildActivity(ReminderPermissionActivity::class.java, intentWithPayload(overdue))
+                .setup()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(provider.insertedValues.isEmpty())
+        assertFalse(store.isShown(overdue.shownKey))
+        assertTrue(shadowOf(notificationManager).allNotifications.isNotEmpty())
+        assertFalse(controller.get().isFinishing)
+        // The picker is the dialog window on top of the translucent activity.
+        val picker = ShadowDialog.getLatestDialog()
+        assertNotNull(picker)
+        assertTrue(picker.isShowing)
+    }
+
+    @Test
+    fun notOverdueReminderWithFutureDate_insertsStraightOnThatDay() {
+        grantCalendarPermissions()
+        val dueDay = LocalDate.now().toEpochDay() + 3
+        val future = reminder.copy(dueAtEpochDay = dueDay)
+
+        Robolectric
+            .buildActivity(ReminderPermissionActivity::class.java, intentWithPayload(future))
+            .create()
+
+        assertEquals(1, provider.insertedValues.size)
+        assertEquals(
+            dueDay * MILLIS_PER_DAY,
+            provider.insertedValues.single().getAsLong(CalendarContract.Events.DTSTART),
+        )
+        assertTrue(store.isShown(future.shownKey))
+    }
+
     private fun startedActivityWithDialogUp() =
         Robolectric
             .buildActivity(ReminderPermissionActivity::class.java, intentWithPayload())
@@ -246,10 +293,10 @@ class ReminderPermissionActivityTest {
             Manifest.permission.WRITE_CALENDAR to true,
         )
 
-    private fun intentWithPayload(): Intent =
+    private fun intentWithPayload(target: Reminder = reminder): Intent =
         Intent(appContext, ReminderPermissionActivity::class.java).apply {
             action = ReminderActionReceiver.ACTION_ADD_TO_CALENDAR
-            ReminderExtras.put(this, reminder)
+            ReminderExtras.put(this, target)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
@@ -263,5 +310,9 @@ class ReminderPermissionActivityTest {
 
     private fun grantCalendarPermissions() {
         grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+    }
+
+    private companion object {
+        const val MILLIS_PER_DAY = 86_400_000L
     }
 }

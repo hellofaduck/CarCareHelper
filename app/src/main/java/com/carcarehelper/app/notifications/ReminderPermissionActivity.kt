@@ -8,9 +8,12 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.carcarehelper.app.R
 import com.carcarehelper.app.core.reminders.Reminder
+import com.carcarehelper.app.ui.theme.CarCareHelperTheme
+import java.time.LocalDate
 
 /**
  * Transparent helper activity launched from a notification's "add to
@@ -19,6 +22,10 @@ import com.carcarehelper.app.core.reminders.Reminder
  * a writable calendar needs read, inserting the event needs write — with
  * rationale first, and completes the pending insert. Private and excluded
  * from recents; shows no UI of its own beyond system dialogs.
+ *
+ * An OVERDUE reminder (its due day is in the past) first asks which day the
+ * event should carry ([CalendarRescheduleDialog], prefilled with today):
+ * cancelling inserts nothing and keeps the notification retryable.
  *
  * The pending reminder survives recreation (the system permission dialog can
  * destroy this activity underneath itself): it is re-packed into saved
@@ -35,16 +42,21 @@ class ReminderPermissionActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
             val reminder = pendingReminder
             when {
-                grants.allCalendarPermissionsGranted() && reminder != null -> completeInsert(reminder)
+                grants.allCalendarPermissionsGranted() && reminder != null -> startInsertFlow(reminder)
                 // Result delivered before the reminder was (re)stored: the
                 // action payload is gone and nothing was inserted — say so.
-                grants.allCalendarPermissionsGranted() -> failWith(R.string.calendar_insert_error_stale)
+                grants.allCalendarPermissionsGranted() -> {
+                    failWith(R.string.calendar_insert_error_stale)
+                    finish()
+                }
                 // Neither dialog would return: the user chose "don't ask
                 // again" (or denied with the system toggle) — the only way
                 // forward is the app's settings page.
-                !canShowRequestRationale() -> openAppSettings()
+                !canShowRequestRationale() -> {
+                    openAppSettings()
+                    finish()
+                }
             }
-            finish()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,8 +76,7 @@ class ReminderPermissionActivity : ComponentActivity() {
         }
         pendingReminder = reminder
         if (CalendarPermissions.hasWriteCalendarPermission(this)) {
-            completeInsert(reminder)
-            finish()
+            startInsertFlow(reminder)
             return
         }
         if (canShowRequestRationale()) {
@@ -108,6 +119,39 @@ class ReminderPermissionActivity : ComponentActivity() {
             ReminderNotifier.cancel(this, ReminderNotifier.reminderNotificationId(reminder))
         }
         CalendarInsertFeedback.show(this, result)
+    }
+
+    /**
+     * Permissions are in place: not-overdue reminders insert straight away,
+     * overdue ones first ask which day the event should carry. Nothing runs
+     * until the picker is confirmed — recreation while it is up re-opens it
+     * from the restored [pendingReminder], and [completeInsert]'s once-guard
+     * keeps a confirmed insert from running twice.
+     */
+    private fun startInsertFlow(reminder: Reminder) {
+        when (val step = calendarInsertStepOf(reminder, LocalDate.now().toEpochDay())) {
+            is CalendarInsertStep.Direct -> {
+                completeInsert(step.reminder)
+                finish()
+            }
+            is CalendarInsertStep.Reschedule -> showRescheduleDialog(step.reminder)
+        }
+    }
+
+    private fun showRescheduleDialog(reminder: Reminder) {
+        setContent {
+            CarCareHelperTheme {
+                CalendarRescheduleDialog(
+                    onDismiss = { finish() },
+                    onConfirm = { chosenDay ->
+                        // The event lands on the CHOSEN day; the reminder's
+                        // key/basis (and with them shown-dedup) stay untouched.
+                        completeInsert(reminder.copy(dueAtEpochDay = chosenDay))
+                        finish()
+                    },
+                )
+            }
+        }
     }
 
     private fun failWith(messageRes: Int) {
