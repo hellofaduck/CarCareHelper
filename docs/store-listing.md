@@ -1,8 +1,8 @@
 # App Store listing — CarCareHelper (черновик для вставки в App Store Connect)
 
-Status: DRAFT (2026-12-15). Решения и ограничения —
-[STORE-RELEASE.md](STORE-RELEASE.md); страницы поддержки/политики —
-`website/` (GitHub Pages `hellofaduck.github.io/CarCareHelper`).
+Status: DRAFT (2026-12-15). Решения и ограничения — приватный план релиза
+(локальный `docs-private/`, в репозиторий не входит); страницы
+поддержки/политики — `website/` (GitHub Pages `hellofaduck.github.io/CarCareHelper`).
 
 ## Запись приложения (New App в App Store Connect)
 
@@ -11,8 +11,8 @@ Status: DRAFT (2026-12-15). Решения и ограничения —
 | Платформа | iOS | |
 | Имя | `CarCareHelper` | ≤30 ✓; уникальность во всём App Store проверится при создании — занятое имя придётся менять (имя можно править до выпуска) |
 | Primary language | **рекомендация: English** | ⚠️ После создания записи НЕ меняется. RU добавляется локализацией и показывается русским пользователям; EN-первичность охватывает «весь мир без ЕС» |
-| Bundle ID | `com.carcarehelper.app` | из списка идентификаторов команды Numa (Team `HK97KTV42V`) |
-| SKU | `numa-carcarehelper` | внутренняя строка, наружу не показывается |
+| Bundle ID | `com.carcarehelper.app` | из списка идентификаторов команды подписи (см. приватный план) |
+| SKU | задаётся при создании записи | внутренняя строка, наружу не показывается (значение — в приватном плане) |
 | User access | Full Access | |
 
 ## Карточка (RU-локализация)

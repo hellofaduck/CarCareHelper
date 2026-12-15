@@ -47,7 +47,7 @@ targets:
     settings:
       base:
         # One-time App Store identity decision: the bundle id MUST match the
-        # Android applicationId (no ".ios" suffix); Numa SpA org team, signing
+        # Android applicationId (no ".ios" suffix); org signing team,
         # style is Automatic (above).
         PRODUCT_BUNDLE_IDENTIFIER: com.carcarehelper.app
         DEVELOPMENT_TEAM: HK97KTV42V
