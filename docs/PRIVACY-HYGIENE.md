@@ -52,7 +52,9 @@ it does not belong here. Team IDs and bundle ids needed to *build* are fine
      `keystore.properties`, `.zcode/plans/`, `.claude/`, `release/`).
 2. **`scripts/gh.sh`** (the only sanctioned push path) refuses any command
    that pushes while `sanitize-check.sh` fails, and refuses `--force` pushes
-   unless `SANITIZE_ALLOW_FORCE=1` is set (see §5).
+   unless `SANITIZE_ALLOW_FORCE=1` is set (see §5). The in-container git runs
+   with hooks disabled (alpine has no bash); the host-side gate in gh.sh is
+   authoritative.
 3. **`.githooks/pre-push`** — same checks for direct host-side `git push`;
    also detects non-fast-forward pushes and requires `SANITIZE_ALLOW_FORCE=1`.
    Install once per clone: `scripts/hooks-install.sh` (sets

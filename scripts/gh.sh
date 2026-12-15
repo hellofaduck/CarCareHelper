@@ -59,4 +59,13 @@ if [ -z "${GH_TOKEN:-}" ] && [ ! -f "${HOME}/.config/carcarehelper/gh.env" ]; th
   exit 2
 fi
 
-exec docker compose run --rm gh "$@"
+# Host-side gate above is authoritative; in-container git must not run the
+# bash pre-push hook (alpine has no bash — env: can't execute 'bash' would
+# abort the push). GIT_CONFIG_* env config overrides the repo-local
+# core.hooksPath=.githooks with an empty value for every git command in the
+# container; argv passes through untouched.
+exec docker compose run --rm \
+  -e GIT_CONFIG_COUNT=1 \
+  -e GIT_CONFIG_KEY_0=core.hooksPath \
+  -e GIT_CONFIG_VALUE_0= \
+  gh "$@"
