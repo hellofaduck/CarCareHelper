@@ -46,7 +46,8 @@ it does not belong here. Team IDs and bundle ids needed to *build* are fine
      real denylist is deliberately not committed — patterns name the very
      things that must not appear here. The operator name in the privacy
      policy and the store-listing copyright line is public by design and
-     carries a documented exception inside the script,
+     carries a documented exception inside the script; the build-time
+     signing team id in `ios/project.yml` is likewise public by design,
    - forbidden tracked paths (`docs-private/`, root `*.csv`, `*.jks`,
      `keystore.properties`, `.zcode/plans/`, `.claude/`, `release/`).
 2. **`scripts/gh.sh`** (the only sanctioned push path) refuses any command

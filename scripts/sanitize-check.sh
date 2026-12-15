@@ -82,13 +82,28 @@ DENYLIST='docs-private/sanitize-denylist.txt'
 
 # Documented exceptions (docs/PRIVACY-HYGIENE.md §3): denylist pattern ->
 # files where the match is public by design (operator name in the store
-# listing copyright line and in the privacy policy). Extend only together
-# with an explicit note in PRIVACY-HYGIENE.md.
+# listing copyright line and in the privacy policy; the build-time signing
+# team id in the Xcode project config). Extend only together with an
+# explicit note in PRIVACY-HYGIENE.md.
+# The registry quotes its own patterns verbatim, so the table below matches
+# its lines: a mention of an excepted pattern inside this registry is not a
+# leak (otherwise the team id — a bare token, unlike \b-wrapped numa — would
+# permanently trip this very script).
 pattern_is_excepted() { # $1=pattern $2=file -> 0 if allowed there
+  case "$1" in
+    '\bnuma\b' | 'HK97KTV42V') ;;
+    *) return 1 ;;
+  esac
+  [ "$2" = scripts/sanitize-check.sh ] && return 0
   case "$1" in
     '\bnuma\b')
       case "$2" in
         docs/store-listing.md | website/privacy.html) return 0 ;;
+      esac
+      ;;
+    'HK97KTV42V')
+      case "$2" in
+        ios/project.yml) return 0 ;;
       esac
       ;;
   esac
