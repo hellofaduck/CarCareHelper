@@ -282,8 +282,8 @@ struct InsuranceFormState {
 /// Android's `InsuranceFormDialog` (ui/plan/InsuranceFormDialog.kt).
 /// Presented as a sheet; editing also offers the destructive delete action
 /// (confirmed separately — Android dismissButton row, InsuranceFormDialog.kt:
-/// 148-177). Editing additionally shows the documents section (Android
-/// InsuranceDocumentsSection, InsuranceFormDialog.kt:323-364): attach a
+/// 152-181). Editing additionally shows the documents section (Android
+/// InsuranceDocumentsSection, InsuranceFormDialog.kt:311-359): attach a
 /// photo (PhotosPicker, Android PickVisualMedia ImageOnly) or a PDF
 /// (fileImporter, Android GetContent "application/pdf"), the first four
 /// attachment thumbnails, each TAPPABLE into the full-screen QuickLook
@@ -328,10 +328,10 @@ struct InsuranceFormView: View {
     /// only (see the type comment); nil for new policies and before appear.
     @State private var attachmentModel: PlanViewModel?
     /// The photo awaiting consumption (Android onAttachPhoto →
-    /// photoPicker.launch ImageOnly, InsuranceFormDialog.kt:134-137).
+    /// photoPicker.launch ImageOnly, InsuranceFormDialog.kt:138-142).
     @State private var pendingPhoto: PhotosPickerItem?
     /// The system file-import dialog (Android GetContent "application/pdf",
-    /// InsuranceFormDialog.kt:139).
+    /// InsuranceFormDialog.kt:143).
     @State private var pdfImportPresented = false
     /// The attachment whose full-screen QuickLook viewer is up — nil closes
     /// the cover (the presentation design lives on `AttachmentViewer`).
@@ -524,7 +524,7 @@ struct InsuranceFormView: View {
             .foregroundStyle(.red)
     }
 
-    // MARK: - Documents (Android InsuranceDocumentsSection, InsuranceFormDialog.kt:323-364)
+    // MARK: - Documents (Android InsuranceDocumentsSection, InsuranceFormDialog.kt:311-359)
 
     /// The attachments of the open policy — the ephemeral session's stream
     /// snapshot; empty until it delivers (and for new policies, where no
@@ -536,12 +536,15 @@ struct InsuranceFormView: View {
     /// The edit-mode documents section: the two attach routes (photo via
     /// PhotosPicker, PDF via the system importer — Android's
     /// PickVisualMedia ImageOnly and GetContent("application/pdf") pair,
-    /// InsuranceFormDialog.kt:338-345) and the thumbnail row.
+    /// InsuranceFormDialog.kt:326-333) stacked full-width like Android's
+    /// fillMaxWidth column — side by side the labels wrap on phone width —
+    /// and the thumbnail row.
     private var documentsSection: some View {
         Section {
-            HStack(spacing: Theme.cardSpacing) {
+            VStack(alignment: .leading, spacing: Theme.cardSpacing) {
                 PhotosPicker(selection: $pendingPhoto, matching: .images) {
                     Text("insurance_attach_photo")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 // Borderless keeps a stray row tap from firing the picker
                 // (the VehicleProfileForm PhotosPicker style).
@@ -550,6 +553,7 @@ struct InsuranceFormView: View {
                     pdfImportPresented = true
                 } label: {
                     Text("insurance_attach_pdf")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.borderless)
             }
@@ -562,7 +566,7 @@ struct InsuranceFormView: View {
     }
 
     /// The new-policy hint (Android insurance_save_first, bodySmall on
-    /// onSurfaceVariant, InsuranceFormDialog.kt:356-362): attachment rows
+    /// onSurfaceVariant, InsuranceFormDialog.kt:345-351): attachment rows
     /// need the owner id, and only the saved row has one.
     private var saveFirstSection: some View {
         Section {
@@ -573,7 +577,7 @@ struct InsuranceFormView: View {
     }
 
     /// The first four attachment previews (Android `MAX_THUMBS = 4`,
-    /// `.size(72.dp)`, spaced 4dp — InsuranceFormDialog.kt:346-355). Each is
+    /// `.size(72.dp)`, spaced 4dp — InsuranceFormDialog.kt:334-344). Each is
     /// TAPPABLE into the QuickLook viewer, the established iOS-first
     /// improvement over Android's static thumbs.
     private var attachmentThumbs: some View {
@@ -630,7 +634,7 @@ struct InsuranceFormView: View {
     }
 
     /// Android InsuranceFormActions.onAttachPhoto (InsuranceFormDialog.kt:
-    /// 134-137): the pick hands the loaded bytes to `attachInsuranceFile`.
+    /// 138-142): the pick hands the loaded bytes to `attachInsuranceFile`.
     /// The item resets first so picking the SAME photo twice still fires
     /// the change (the VehicleProfileForm rule).
     private func consumePickedPhoto(_ item: PhotosPickerItem?) {
@@ -650,7 +654,7 @@ struct InsuranceFormView: View {
         }
     }
 
-    /// Android onAttachPdf (InsuranceFormDialog.kt:139, GetContent
+    /// Android onAttachPdf (InsuranceFormDialog.kt:143, GetContent
     /// "application/pdf"): read the scoped URL's bytes and register, the
     /// same fire-and-forget task shape as the photo route.
     private func importPdf(at url: URL) {
@@ -698,11 +702,11 @@ struct InsuranceFormView: View {
         category: "plan",
     )
 
-    /// Android `MAX_THUMBS` (InsuranceFormDialog.kt:379).
+    /// Android `MAX_THUMBS` (InsuranceFormDialog.kt:386).
     private static let maxThumbs = 4
 
     /// The thumbnail side in points — Android's `.size(72.dp)`
-    /// (InsuranceFormDialog.kt:351).
+    /// (InsuranceFormDialog.kt:339).
     private static let thumbSide: CGFloat = 72
 }
 

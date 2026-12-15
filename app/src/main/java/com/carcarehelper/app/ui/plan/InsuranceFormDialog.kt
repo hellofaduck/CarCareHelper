@@ -323,11 +323,11 @@ private fun InsuranceDocumentsSection(
                 text = stringResource(R.string.insurance_documents),
                 style = MaterialTheme.typography.labelLarge,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onAttachPhoto) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onAttachPhoto, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.insurance_attach_photo))
                 }
-                OutlinedButton(onClick = onAttachPdf) {
+                OutlinedButton(onClick = onAttachPdf, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.insurance_attach_pdf))
                 }
             }
