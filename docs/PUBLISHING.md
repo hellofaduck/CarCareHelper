@@ -14,9 +14,9 @@ License Apache-2.0.
   `.zcode/skills-upstream/README.md` (MIT/Apache-2.0 only; the two
   GPL-licensed skills stay local-only, untracked).
 - **Distribution**: GitHub Releases today; a store release (App Store +
-  Google Play, seller Numa SpA) is planned — see [STORE-RELEASE.md](STORE-RELEASE.md)
-  (2026-12-15, plan stage, gated on account-owner decisions; the GitHub
-  channel and its updater contracts stay). F-Droid (REQUEST_INSTALL_PACKAGES
+  Google Play) is planned — the release plan is maintained privately in the
+  local `docs-private/` (never in this repo; the GitHub channel and its
+  updater contracts stay). F-Droid (REQUEST_INSTALL_PACKAGES
   anti-feature review / disabled-updater channel) remains possible later.
 - **Public commit identity**: `Vyacheslav <49034105+hellofaduck@users.noreply.github.com>`
   (GitHub noreply; pass explicitly with `git -c user.name=… -c user.email=…`
@@ -142,8 +142,8 @@ them above the `## Installation` heading if that bothers.
 ## Auto-update (updater contracts)
 
 There are no product flavors today: the app ships as a single APK (the
-planned github/play split for the Play release — STORE-RELEASE.md §5.2 —
-will change this). Auto-update is
+planned github/play split for the Play release — private store-release
+plan §5.2 — will change this). Auto-update is
 **off by default** — a Settings toggle «Автоматическое обновление с GitHub»
 (its supporting text states the once-a-day check) enables a silent daily
 check, and a manual «Проверить обновления» button in Settings is always
@@ -152,8 +152,8 @@ available.
 The APK declares five permissions, all justified right in the main manifest:
 `POST_NOTIFICATIONS` and `READ_CALENDAR`/`WRITE_CALENDAR` for reminders and
 the calendar hand-off, plus `INTERNET` and `REQUEST_INSTALL_PACKAGES` for the
-updater (the planned play flavor strips the updater pair — see
-[STORE-RELEASE.md](STORE-RELEASE.md) §5.2). The updater contacts ONLY
+updater (the planned play flavor strips the updater pair — see the private
+store-release plan §5.2). The updater contacts ONLY
 `api.github.com`
 (release check + APK asset download), only for this app's own updates, and
 installation always goes through the system installer with user confirmation.
