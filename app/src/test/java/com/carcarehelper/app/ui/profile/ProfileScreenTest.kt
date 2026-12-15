@@ -33,12 +33,12 @@ import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
 import com.carcarehelper.app.settings.resolveSelection
+import com.carcarehelper.app.testing.CloseRoomAfterComposeRule
 import com.carcarehelper.app.testing.RobolectricSqliteRetryRule
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -63,10 +63,22 @@ import java.time.LocalDate
 class ProfileScreenTest {
     private val composeRule = createComposeRule()
 
+    /**
+     * The database closes only AFTER the compose rule fully finished, so no
+     * ViewModel-scope save/delete coroutine or invalidation-driven re-query
+     * can start a DB call on a closed database during teardown — the same
+     * issue-#25 race as TimelineScreenTest. The hand-rolled drain-then-close
+     * in @After (removed with this migration) only covered what was already
+     * queued on the main looper: a Room call chain paused between two DAO
+     * calls, or in flight on a Room executor thread, resumed AFTER close()
+     * landed and hit the closed connection pool (SQLiteConnectionPool:1110).
+     * See [CloseRoomAfterComposeRule].
+     */
     @get:Rule
     val rules: RuleChain =
         RuleChain
             .outerRule(RobolectricSqliteRetryRule())
+            .around(CloseRoomAfterComposeRule { if (::database.isInitialized) database else null })
             .around(composeRule)
 
     private lateinit var database: CarCareDatabase
@@ -92,20 +104,6 @@ class ProfileScreenTest {
         operationRepository = OperationRepository(database.operationDao())
         partRepository = PartRepository(database.partDao())
         oilRepository = OilRepository(database.oilCheckDao, database.oilReminderDao)
-    }
-
-    @After
-    fun tearDown() {
-        // Drain pending recompositions (and the Room flow re-queries they
-        // await) BEFORE closing the database: an invalidation-driven query
-        // that lands after close crashes in whatever test runs next. Guard
-        // against uninitialized database so a setUp() pool flake is never
-        // masked by UninitializedPropertyAccessException.
-        if (::database.isInitialized) {
-            composeRule.runOnIdle { }
-            shadowOf(Looper.getMainLooper()).idle()
-            database.close()
-        }
     }
 
     @Test

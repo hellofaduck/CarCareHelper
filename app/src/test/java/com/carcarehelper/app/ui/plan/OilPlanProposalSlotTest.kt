@@ -14,13 +14,14 @@ import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
 import com.carcarehelper.app.settings.InMemoryOilProposalDismissalStore
+import com.carcarehelper.app.testing.CloseRoomAfterComposeRule
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -41,8 +42,19 @@ import java.util.concurrent.Executor
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class OilPlanProposalSlotTest {
+    private val composeRule = createComposeRule()
+
+    /**
+     * The database closes only AFTER the compose rule fully finished, so no
+     * ViewModel-scope coroutine or uiState collector can start a DB call on a
+     * closed database during teardown — same issue-#25 teardown race as
+     * TimelineScreenTest. See [CloseRoomAfterComposeRule].
+     */
     @get:Rule
-    val composeRule = createComposeRule()
+    val rules: RuleChain =
+        RuleChain
+            .outerRule(CloseRoomAfterComposeRule { if (::database.isInitialized) database else null })
+            .around(composeRule)
 
     private lateinit var database: CarCareDatabase
     private lateinit var vehicleRepository: VehicleRepository
@@ -64,11 +76,6 @@ class OilPlanProposalSlotTest {
         oilRepository = OilRepository(database.oilCheckDao, database.oilReminderDao)
         dismissalStore = InMemoryOilProposalDismissalStore()
         selectionStore = FakeVehicleSelectionStore(null)
-    }
-
-    @After
-    fun tearDown() {
-        database.close()
     }
 
     @Test

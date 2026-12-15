@@ -13,6 +13,7 @@ import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
+import com.carcarehelper.app.testing.CloseRoomAfterComposeRule
 import com.carcarehelper.app.ui.theme.CarCareHelperTheme
 import com.carcarehelper.app.update.CachedChangelog
 import com.carcarehelper.app.update.FakeApkDownloader
@@ -28,11 +29,11 @@ import com.carcarehelper.app.update.installedVersionName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -52,11 +53,23 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class UpdateSettingsScreenTest {
-    @get:Rule
-    val composeRule = createComposeRule()
+    private val composeRule = createComposeRule()
 
+    private val temp = TemporaryFolder()
+
+    /**
+     * The database closes only AFTER the compose rule (and the temp folder)
+     * fully finished, so no ViewModel-scope coroutine or uiState collector
+     * can start a DB call on a closed database during teardown — same
+     * issue-#25 teardown race as TimelineScreenTest. See
+     * [CloseRoomAfterComposeRule].
+     */
     @get:Rule
-    val temp = TemporaryFolder()
+    val rules: RuleChain =
+        RuleChain
+            .outerRule(CloseRoomAfterComposeRule { if (::database.isInitialized) database else null })
+            .around(composeRule)
+            .around(temp)
 
     private val appContext = RuntimeEnvironment.getApplication()
     private lateinit var database: CarCareDatabase
@@ -70,11 +83,6 @@ class UpdateSettingsScreenTest {
                 .allowMainThreadQueries()
                 .build()
         vehicleRepository = VehicleRepository(database.vehicleDao())
-    }
-
-    @After
-    fun tearDown() {
-        database.close()
     }
 
     @Test
