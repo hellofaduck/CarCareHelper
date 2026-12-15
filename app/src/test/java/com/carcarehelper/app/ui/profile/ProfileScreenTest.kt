@@ -25,6 +25,7 @@ import com.carcarehelper.app.data.repository.OdometerEntryParams
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilCheckParams
 import com.carcarehelper.app.data.repository.OilRepository
+import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.OperationParams
 import com.carcarehelper.app.data.repository.OperationRepository
 import com.carcarehelper.app.data.repository.PartParams
@@ -344,6 +345,9 @@ class ProfileScreenTest {
                             operationRepository = operationRepository,
                             oilRepository = oilRepository,
                             insuranceRepository = InsuranceRepository(database.insuranceDao()),
+                            plannedMaintenanceRepository =
+                                PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                            partRepository = PartRepository(database.partDao()),
                             attachments =
                                 VehicleAttachments(
                                     repository = AttachmentRepository(database.attachmentDao()),
@@ -373,6 +377,9 @@ class ProfileScreenTest {
                             operationRepository = operationRepository,
                             oilRepository = oilRepository,
                             insuranceRepository = InsuranceRepository(database.insuranceDao()),
+                            plannedMaintenanceRepository =
+                                PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                            partRepository = PartRepository(database.partDao()),
                             attachments =
                                 VehicleAttachments(
                                     repository = AttachmentRepository(database.attachmentDao()),

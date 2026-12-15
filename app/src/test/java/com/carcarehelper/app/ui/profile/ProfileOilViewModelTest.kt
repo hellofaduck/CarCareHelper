@@ -8,9 +8,12 @@ import com.carcarehelper.app.data.repository.InsuranceRepository
 import com.carcarehelper.app.data.repository.OdometerEntryParams
 import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
+import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
+import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.OperationRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.notifications.CalendarEventCleanup
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +58,9 @@ class ProfileOilViewModelTest {
     private lateinit var viewModel: ProfileViewModel
     private var vehicleId: Long = 0L
 
+    /** Prefixes the fake calendar-event cleaner received, in order (issue #30). */
+    private val cleanedPrefixes = mutableListOf<String>()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -78,12 +85,17 @@ class ProfileOilViewModelTest {
                     operationRepository = OperationRepository(database.operationDao()),
                     oilRepository = oilRepository,
                     insuranceRepository = InsuranceRepository(database.insuranceDao()),
+                    plannedMaintenanceRepository =
+                        PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                    partRepository = PartRepository(database.partDao()),
                     attachments =
                         VehicleAttachments(
                             repository = AttachmentRepository(database.attachmentDao()),
                             saver = AttachmentSaver { _: Uri, _: String, _: String? -> null },
                             fileRemover = { true },
                         ),
+                    calendarEventCleanup =
+                        CalendarEventCleanup { keyPrefix -> cleanedPrefixes.add(keyPrefix) },
                 ),
             )
     }
@@ -111,6 +123,23 @@ class ProfileOilViewModelTest {
             viewModel.setOilReminderInterval(vehicleId, null)
             advanceUntilIdle()
             assertNull(oilRepository.reminderForVehicle(vehicleId))
+        }
+
+    @Test
+    fun turningTheOilReminderOff_cleansItsCalendarEvents() =
+        runTest(testDispatcher) {
+            seedVehicle()
+
+            // Switching days (the row survives) must NOT touch the calendar…
+            viewModel.setOilReminderInterval(vehicleId, 30)
+            advanceUntilIdle()
+            assertTrue(cleanedPrefixes.isEmpty())
+
+            // …while turning the reminder OFF deletes the config row — and
+            // with it the event the reminder produced (issue #30).
+            viewModel.setOilReminderInterval(vehicleId, null)
+            advanceUntilIdle()
+            assertEquals(listOf("oil:$vehicleId:"), cleanedPrefixes)
         }
 
     @Test

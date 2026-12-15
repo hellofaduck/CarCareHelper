@@ -19,8 +19,11 @@ import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilCheckParams
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.OperationRepository
+import com.carcarehelper.app.data.repository.PartRepository
+import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.notifications.CalendarEventCleanup
 import com.carcarehelper.app.settings.VehicleSelectionStore
 import com.carcarehelper.app.settings.resolveSelection
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -88,7 +92,13 @@ data class ProfileDependencies(
     val oilRepository: OilRepository,
     /** The vehicle's policies — their attachment files die with the car too. */
     val insuranceRepository: InsuranceRepository,
+    /** The vehicle's plans — their reminder events die with the car too. */
+    val plannedMaintenanceRepository: PlannedMaintenanceRepository,
+    /** The vehicle's wear parts — same event lifecycle when the car goes. */
+    val partRepository: PartRepository,
     val attachments: VehicleAttachments,
+    /** Deletes the calendar events tracked for permanently deleted rows. */
+    val calendarEventCleanup: CalendarEventCleanup = CalendarEventCleanup { },
 )
 
 /**
@@ -113,6 +123,9 @@ class ProfileViewModel(
     private val oilRepository = dependencies.oilRepository
     private val odometerRepository = dependencies.odometerRepository
     private val insuranceRepository = dependencies.insuranceRepository
+    private val plannedMaintenanceRepository = dependencies.plannedMaintenanceRepository
+    private val partRepository = dependencies.partRepository
+    private val calendarEventCleanup = dependencies.calendarEventCleanup
 
     /** One-shot signal that an attachment copy failed; the screen shows a toast. */
     val attachmentFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -169,7 +182,21 @@ class ProfileViewModel(
             }
             insuranceRepository
                 .getForVehicle(vehicle.id)
-                .forEach { insurance -> deleteAttachmentsOf(AttachmentOwnerType.INSURANCE, insurance.id) }
+                .forEach { insurance ->
+                    deleteAttachmentsOf(AttachmentOwnerType.INSURANCE, insurance.id)
+                    calendarEventCleanup.deleteEvents("insurance:${insurance.id}:")
+                }
+            // Plans and parts cascade away with the vehicle row; their reminder
+            // events must go too, so collect the doomed ids BEFORE the delete.
+            plannedMaintenanceRepository
+                .getAll()
+                .filter { it.vehicleId == vehicle.id }
+                .forEach { plan -> calendarEventCleanup.deleteEvents("plan:${plan.id}:") }
+            partRepository
+                .observeAllForVehicle(vehicle.id)
+                .first()
+                .forEach { part -> calendarEventCleanup.deleteEvents("part:${part.id}:") }
+            calendarEventCleanup.deleteEvents("oil:${vehicle.id}:")
             vehicleRepository.deleteById(vehicle.id)
             if (selectionStore.selection.value == vehicle.id) {
                 selectionStore.setSelectedVehicleId(null)
@@ -210,14 +237,21 @@ class ProfileViewModel(
     }
 
     /**
-     * Persists the oil check reminder interval; null turns the reminder off.
-     * A newly recorded check resets the countdown whatever the interval is.
+     * Persists the oil check reminder interval; null turns the reminder off —
+     * the config row dies with it, and so does the calendar event the
+     * reminder produced (issue #30). A newly recorded check resets the
+     * countdown whatever the interval is.
      */
     fun setOilReminderInterval(
         vehicleId: Long,
         intervalDays: Int?,
     ) {
-        viewModelScope.launch { oilRepository.setReminderInterval(vehicleId, intervalDays) }
+        viewModelScope.launch {
+            if (intervalDays == null) {
+                calendarEventCleanup.deleteEvents("oil:$vehicleId:")
+            }
+            oilRepository.setReminderInterval(vehicleId, intervalDays)
+        }
     }
 
     /**

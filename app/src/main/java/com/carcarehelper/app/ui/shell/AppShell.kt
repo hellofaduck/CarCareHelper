@@ -32,6 +32,7 @@ import com.carcarehelper.app.data.repository.OperationRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.notifications.rememberCalendarEventCleanup
 import com.carcarehelper.app.settings.CurrencySetting
 import com.carcarehelper.app.settings.CurrencySettingsStore
 import com.carcarehelper.app.settings.TimelineSettingsStore
@@ -172,7 +173,10 @@ fun AppShell(
                         operationRepository = operationRepository,
                         oilRepository = oilRepository,
                         insuranceRepository = defaultAppContainer().insuranceRepository,
+                        plannedMaintenanceRepository = defaultAppContainer().plannedMaintenanceRepository,
+                        partRepository = defaultAppContainer().partRepository,
                         attachments = rememberVehicleAttachments(),
+                        calendarEventCleanup = rememberCalendarEventCleanup(),
                     ),
                 onDismiss = { showProfile = false },
             )
@@ -187,7 +191,10 @@ fun AppShell(
                         operationRepository = operationRepository,
                         oilRepository = oilRepository,
                         insuranceRepository = defaultAppContainer().insuranceRepository,
+                        plannedMaintenanceRepository = defaultAppContainer().plannedMaintenanceRepository,
+                        partRepository = defaultAppContainer().partRepository,
                         attachments = rememberVehicleAttachments(),
+                        calendarEventCleanup = rememberCalendarEventCleanup(),
                     ),
                 onDismiss = { showStats = false },
             )

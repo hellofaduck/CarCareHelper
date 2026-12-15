@@ -43,6 +43,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.carcarehelper.app.CarCareApp
 import com.carcarehelper.app.R
+import com.carcarehelper.app.notifications.rememberCalendarEventCleanup
 
 /**
  * Parts tab: wear parts ("Детали") and tire sets ("Резина") for the vehicle
@@ -349,7 +350,8 @@ private fun defaultAppContainer() = (LocalContext.current.applicationContext as 
 @Composable
 private fun rememberDefaultPartsDependencies(): PartsDependencies {
     val container = defaultAppContainer()
-    return remember(container) {
+    val calendarEventCleanup = rememberCalendarEventCleanup()
+    return remember(container, calendarEventCleanup) {
         PartsDependencies(
             vehicleRepository = container.vehicleRepository,
             selectionStore = container.vehicleSelectionStore,
@@ -357,6 +359,7 @@ private fun rememberDefaultPartsDependencies(): PartsDependencies {
             tireSetRepository = container.tireSetRepository,
             odometerRepository = container.odometerRepository,
             operationRepository = container.operationRepository,
+            calendarEventCleanup = calendarEventCleanup,
         )
     }
 }

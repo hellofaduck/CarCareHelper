@@ -38,7 +38,10 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val reminder = ReminderExtras.get(intent) ?: return
         if (CalendarPermissions.hasWriteCalendarPermission(context)) {
             val result = CalendarEventWriter.insertEventResult(context, reminder)
-            if (result == CalendarInsertResult.Success) {
+            if (result is CalendarInsertResult.Success) {
+                // Tracked like every insert, so the event dies together with
+                // the reminder's source entity (issue #30).
+                SharedPrefsCalendarEventLinkStore(context).put(reminder.key, result.eventId)
                 markHandled(context, reminder)
             }
             // Success or failure — the outcome is surfaced. On failure nothing

@@ -77,7 +77,7 @@ class CalendarEventWriterTest {
                 reminderWithDueDay(chosenDay),
             )
 
-        assertEquals(CalendarInsertResult.Success, result)
+        assertEquals(CalendarInsertResult.Success(eventId = 1L), result)
         val values = provider.insertedValues.single()
         assertEquals(1, values.getAsInteger(CalendarContract.Events.ALL_DAY))
         assertEquals(chosenDay * MILLIS_PER_DAY, values.getAsLong(CalendarContract.Events.DTSTART))
@@ -162,7 +162,7 @@ class CalendarEventWriterTest {
     }
 
     @Test
-    fun successfulInsertReportsSuccess() {
+    fun successfulInsertReportsSuccess_andCarriesTheEventId() {
         grantCalendarPermissions()
         provider.calendarsCursor = singleCalendarCursor()
 
@@ -172,7 +172,8 @@ class CalendarEventWriterTest {
                 reminderWithDueDay(LocalDate.now().toEpochDay() + 10),
             )
 
-        assertEquals(CalendarInsertResult.Success, result)
+        // The fake provider appends the row number: the FIRST insert is id 1.
+        assertEquals(CalendarInsertResult.Success(eventId = 1L), result)
         assertEquals(1, provider.insertedValues.size)
     }
 
@@ -272,7 +273,7 @@ class CalendarEventWriterTest {
                 reminderWithDueDay(LocalDate.now().toEpochDay() + 10),
             )
 
-        assertEquals(CalendarInsertResult.Success, result)
+        assertEquals(CalendarInsertResult.Success(eventId = 1L), result)
         assertEquals(7L, provider.insertedValues.single().getAsLong(CalendarContract.Events.CALENDAR_ID))
     }
 

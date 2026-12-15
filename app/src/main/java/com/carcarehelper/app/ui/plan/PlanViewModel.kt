@@ -25,6 +25,7 @@ import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetParams
 import com.carcarehelper.app.data.repository.ServicePresetRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.notifications.CalendarEventCleanup
 import com.carcarehelper.app.notifications.NoReminderDecisions
 import com.carcarehelper.app.notifications.ReminderDecisionStore
 import com.carcarehelper.app.settings.VehicleSelectionStore
@@ -57,6 +58,8 @@ data class PlanDependencies(
     val attachmentSaver: AttachmentSaver,
     /** Deletes the file behind an attachment row; false when there is none. */
     val attachmentFileRemover: AttachmentFileRemover = AttachmentFileRemover { false },
+    /** Deletes the calendar events tracked for permanently deleted rows. */
+    val calendarEventCleanup: CalendarEventCleanup = CalendarEventCleanup { },
     /** The user's «убрать» / «отложить» decisions about reminders. */
     val decisionStore: ReminderDecisionStore = NoReminderDecisions,
     /** Clears a notification already in the shade for a reminder that was silenced. */
@@ -274,9 +277,15 @@ class PlanViewModel(
         }
     }
 
-    /** Removes a plan row outright; "cancel" keeps the row with CANCELLED status. */
+    /**
+     * Removes a plan row outright ("cancel" keeps the row with CANCELLED
+     * status). The calendar event the plan's reminder produced dies with it.
+     */
     fun deletePlan(id: Long) {
-        viewModelScope.launch { dependencies.plannedMaintenanceRepository.deleteById(id) }
+        viewModelScope.launch {
+            dependencies.calendarEventCleanup.deleteEvents("plan:$id:")
+            dependencies.plannedMaintenanceRepository.deleteById(id)
+        }
     }
 
     fun savePreset(input: PresetFormInput) {
@@ -354,11 +363,13 @@ class PlanViewModel(
 
     /**
      * Deletes a policy, its attachment rows and their files — nothing is left
-     * orphaned in app-private storage. The remover defaults to a no-op (tests,
-     * previews); the screen wires the real one.
+     * orphaned in app-private storage — plus the calendar event its expiry
+     * reminder produced. The remover defaults to a no-op (tests, previews);
+     * the screen wires the real one.
      */
     fun deleteInsurance(id: Long) {
         viewModelScope.launch {
+            dependencies.calendarEventCleanup.deleteEvents("insurance:$id:")
             dependencies.attachmentRepository
                 .getFor(AttachmentOwnerType.INSURANCE, id)
                 .forEach { row -> dependencies.attachmentFileRemover.delete(row.fileName) }

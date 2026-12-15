@@ -1,6 +1,7 @@
 package com.carcarehelper.app.notifications
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -13,8 +14,14 @@ import java.util.TimeZone
 
 /** Outcome of a calendar insert attempt; drives user feedback and retry-ability. */
 sealed interface CalendarInsertResult {
-    /** Event created. */
-    data object Success : CalendarInsertResult
+    /**
+     * Event created; [eventId] is its Calendar Provider row id — tracked in
+     * the link store so the event can be deleted together with its source
+     * entity later (see [CalendarEventCleaner]).
+     */
+    data class Success(
+        val eventId: Long,
+    ) : CalendarInsertResult
 
     /** No visible, syncing, writable calendar to write into. */
     data object NoWritableCalendar : CalendarInsertResult
@@ -40,7 +47,7 @@ object CalendarEventWriter {
     fun insertEvent(
         context: Context,
         reminder: Reminder,
-    ): Boolean = insertEventResult(context, reminder) == CalendarInsertResult.Success
+    ): Boolean = insertEventResult(context, reminder) is CalendarInsertResult.Success
 
     /**
      * Inserts an event and reports why it failed when it did. Callers must
@@ -67,13 +74,13 @@ object CalendarEventWriter {
         calendarId: Long,
     ): CalendarInsertResult =
         try {
-            if (
+            val insertedUri =
                 context.contentResolver.insert(
                     CalendarContract.Events.CONTENT_URI,
                     contentValues(context, reminder, calendarId),
-                ) != null
-            ) {
-                CalendarInsertResult.Success
+                )
+            if (insertedUri != null) {
+                CalendarInsertResult.Success(ContentUris.parseId(insertedUri))
             } else {
                 CalendarInsertResult.Error
             }

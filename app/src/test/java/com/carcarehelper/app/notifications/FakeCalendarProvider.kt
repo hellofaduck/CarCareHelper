@@ -33,6 +33,19 @@ internal class FakeCalendarProvider {
     var insertException: RuntimeException? = null
     val insertedValues = mutableListOf<ContentValues>()
 
+    /**
+     * When set, delete throws this instead of answering [deletedRows] —
+     * SecurityException models a missing/revoked WRITE_CALENDAR, other
+     * RuntimeExceptions a provider rejection (unknown id).
+     */
+    var deleteException: RuntimeException? = null
+
+    /** Rows delete reports as deleted (the real provider answers 0 for unknown ids). */
+    var deletedRows: Int = 1
+
+    /** Event ids of every delete call, in order (parsed from the appended id). */
+    val deletedEventIds = mutableListOf<Long>()
+
     fun register() {
         ContentProviderController.of(Delegate()).create(CalendarContract.AUTHORITY)
     }
@@ -71,7 +84,11 @@ internal class FakeCalendarProvider {
             uri: Uri,
             selection: String?,
             selectionArgs: Array<out String>?,
-        ): Int = 0
+        ): Int {
+            deleteException?.let { throw it }
+            deletedEventIds.add(ContentUris.parseId(uri))
+            return deletedRows
+        }
 
         override fun getType(uri: Uri): String? = null
     }

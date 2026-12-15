@@ -12,8 +12,13 @@ import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilCheckParams
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.OperationRepository
+import com.carcarehelper.app.data.repository.PartParams
+import com.carcarehelper.app.data.repository.PartRepository
+import com.carcarehelper.app.data.repository.PlannedMaintenanceParams
+import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.notifications.CalendarEventCleanup
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +62,8 @@ class ProfileViewModelDeleteTest {
 
     private val removedFiles = mutableListOf<String>()
 
+    private val cleanedPrefixes = mutableListOf<String>()
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -82,6 +89,11 @@ class ProfileViewModelDeleteTest {
                     operationRepository = OperationRepository(database.operationDao()),
                     oilRepository = oilRepository,
                     insuranceRepository = insuranceRepository,
+                    plannedMaintenanceRepository =
+                        PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                    partRepository = PartRepository(database.partDao()),
+                    calendarEventCleanup =
+                        CalendarEventCleanup { keyPrefix -> cleanedPrefixes.add(keyPrefix) },
                     attachments =
                         VehicleAttachments(
                             repository = attachmentRepository,
@@ -162,6 +174,28 @@ class ProfileViewModelDeleteTest {
             oilRepository.recordCheck(
                 OilCheckParams(vehicleId = doomedId, epochDay = 20_100, odometerKm = 130_000, levelPercent = 90),
             )
+            // Plans and parts cascade with the car too — their reminder events
+            // must be swept, and the keeper car's must stay untouched.
+            val doomedPlanId =
+                PlannedMaintenanceRepository(database.plannedMaintenanceDao())
+                    .save(
+                        PlannedMaintenanceParams(vehicleId = doomedId, title = "Timing belt", dueEpochDay = 20_200),
+                    )
+            val keepPlanId =
+                PlannedMaintenanceRepository(database.plannedMaintenanceDao())
+                    .save(
+                        PlannedMaintenanceParams(vehicleId = keepId, title = "Brake check", dueEpochDay = 20_200),
+                    )
+            val keepPartId =
+                PartRepository(database.partDao())
+                    .save(
+                        PartParams(vehicleId = keepId, name = "Wipers", installedEpochDay = 20_000, intervalKm = 10_000),
+                    )
+            val doomedPartId =
+                PartRepository(database.partDao())
+                    .save(
+                        PartParams(vehicleId = doomedId, name = "Belts", installedEpochDay = 20_000, intervalKm = 10_000),
+                    )
             selectionStore.setSelectedVehicleId(doomedId)
             val doomed = vehicleRepository.getById(doomedId) ?: error("missing")
 
@@ -183,6 +217,20 @@ class ProfileViewModelDeleteTest {
                 removedFiles,
             )
             assertEquals(null, selectionStore.selection.value)
+            // Every reminder-key prefix of the doomed car was swept — its own
+            // oil reminder plus the doomed plan/policy/… rows — and nothing
+            // belonging to the keeper car.
+            assertEquals(
+                setOf(
+                    "insurance:$insuranceId:",
+                    "plan:$doomedPlanId:",
+                    "part:$doomedPartId:",
+                    "oil:$doomedId:",
+                ),
+                cleanedPrefixes.toSet(),
+            )
+            assertTrue("plan:$keepPlanId:" !in cleanedPrefixes)
+            assertTrue("part:$keepPartId:" !in cleanedPrefixes)
         }
 
     @Test

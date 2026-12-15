@@ -281,6 +281,22 @@ class ReminderPermissionActivityTest {
         assertTrue(store.isShown(future.shownKey))
     }
 
+    @Test
+    fun successfulInsert_tracksTheEventIdForLaterCleanup() {
+        // Issue #30: the created event's provider id lands in the link store,
+        // keyed by the reminder key — the memory CalendarEventCleaner sweeps
+        // when the reminder's source entity is deleted.
+        grantCalendarPermissions()
+        val linkStore = SharedPrefsCalendarEventLinkStore(appContext)
+
+        Robolectric
+            .buildActivity(ReminderPermissionActivity::class.java, intentWithPayload())
+            .create()
+
+        assertEquals(1, provider.insertedValues.size)
+        assertEquals(1L, linkStore.eventIdFor(reminder.key))
+    }
+
     private fun startedActivityWithDialogUp() =
         Robolectric
             .buildActivity(ReminderPermissionActivity::class.java, intentWithPayload())

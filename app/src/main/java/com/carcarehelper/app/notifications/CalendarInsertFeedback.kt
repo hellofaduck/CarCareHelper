@@ -17,7 +17,7 @@ internal object CalendarInsertFeedback {
     ) {
         val text =
             when (result) {
-                CalendarInsertResult.Success -> R.string.calendar_insert_success
+                is CalendarInsertResult.Success -> R.string.calendar_insert_success
                 CalendarInsertResult.NoWritableCalendar -> R.string.calendar_insert_error_no_calendar
                 CalendarInsertResult.Error -> R.string.calendar_insert_error_generic
             }

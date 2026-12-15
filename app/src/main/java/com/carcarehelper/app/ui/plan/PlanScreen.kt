@@ -33,6 +33,7 @@ import com.carcarehelper.app.R
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.notifications.ReminderNotifier
 import com.carcarehelper.app.notifications.SharedPrefsReminderDecisionStore
+import com.carcarehelper.app.notifications.rememberCalendarEventCleanup
 import com.carcarehelper.app.ui.profile.AttachmentFileRemover
 import com.carcarehelper.app.ui.profile.rememberFileAttachmentSaver
 import java.io.File
@@ -160,7 +161,8 @@ private fun rememberDefaultPlanDependencies(): PlanDependencies {
     val context = LocalContext.current.applicationContext
     val container = appContainer()
     val attachmentSaver = rememberFileAttachmentSaver()
-    return remember(container, attachmentSaver) {
+    val calendarEventCleanup = rememberCalendarEventCleanup()
+    return remember(container, attachmentSaver, calendarEventCleanup) {
         PlanDependencies(
             vehicleRepository = container.vehicleRepository,
             selectionStore = container.vehicleSelectionStore,
@@ -173,6 +175,7 @@ private fun rememberDefaultPlanDependencies(): PlanDependencies {
             attachmentSaver = attachmentSaver,
             attachmentFileRemover =
                 AttachmentFileRemover { fileName -> File(context.filesDir, fileName).delete() },
+            calendarEventCleanup = calendarEventCleanup,
             decisionStore = SharedPrefsReminderDecisionStore(context),
             cancelReminderNotification = { reminder ->
                 ReminderNotifier.cancel(context, ReminderNotifier.reminderNotificationId(reminder))

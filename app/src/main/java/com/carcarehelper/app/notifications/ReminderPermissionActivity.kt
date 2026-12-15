@@ -114,7 +114,10 @@ class ReminderPermissionActivity : ComponentActivity() {
         if (insertCompleted) return
         insertCompleted = true
         val result = CalendarEventWriter.insertEventResult(this, reminder)
-        if (result == CalendarInsertResult.Success) {
+        if (result is CalendarInsertResult.Success) {
+            // The event id is tracked so the event dies together with the
+            // reminder's source entity (issue #30).
+            SharedPrefsCalendarEventLinkStore(this).put(reminder.key, result.eventId)
             SharedPrefsShownReminderStore(this).markShown(reminder.shownKey)
             ReminderNotifier.cancel(this, ReminderNotifier.reminderNotificationId(reminder))
         }

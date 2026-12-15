@@ -28,6 +28,7 @@ import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.TireSetParams
 import com.carcarehelper.app.data.repository.TireSetRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
+import com.carcarehelper.app.notifications.CalendarEventCleanup
 import com.carcarehelper.app.settings.VehicleSelectionStore
 import com.carcarehelper.app.settings.resolveSelection
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,6 +104,8 @@ data class PartsDependencies(
     val tireSetRepository: TireSetRepository,
     val odometerRepository: OdometerRepository,
     val operationRepository: OperationRepository,
+    /** Deletes the calendar events tracked for permanently deleted parts. */
+    val calendarEventCleanup: CalendarEventCleanup = CalendarEventCleanup { },
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,6 +121,8 @@ class PartsViewModel(
     private val odometerRepository = dependencies.odometerRepository
 
     private val operationRepository = dependencies.operationRepository
+
+    private val calendarEventCleanup = dependencies.calendarEventCleanup
 
     val uiState: StateFlow<PartsUiState> =
         combine(
@@ -204,12 +209,14 @@ class PartsViewModel(
      * Deletes a part row. Guarded to non-ACTIVE parts: an installed part's
      * install point feeds the wear math, so deleting it would corrupt wear
      * history — ACTIVE parts leave through their replace/remove lifecycle
-     * instead, after which the row can be deleted.
+     * instead, after which the row can be deleted. The calendar event the
+     * part's reminder produced dies with the row (issue #30).
      */
     fun deletePart(id: Long) {
         viewModelScope.launch {
             val part = partRepository.getById(id) ?: return@launch
             if (part.status == PartStatus.ACTIVE) return@launch
+            calendarEventCleanup.deleteEvents("part:$id:")
             partRepository.deleteById(id)
         }
     }
