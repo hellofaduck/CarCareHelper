@@ -6589,6 +6589,22 @@
         }
       }
     },
+    "timeline_planned_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запланировано"
+          }
+        }
+      }
+    },
     "timeline_title": {
       "localizations": {
         "en": {

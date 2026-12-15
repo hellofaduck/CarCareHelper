@@ -31,6 +31,8 @@
     <string name="timeline_no_operations_hint">Maintenance and repair entries will appear here.</string>
     <string name="timeline_hero_title">Mileage</string>
     <string name="timeline_odometer_change">Odometer update</string>
+    <!-- Header of the planned block: the feed's future-dated records above the history -->
+    <string name="timeline_planned_title">Planned</string>
     <!-- Inline banner when the timeline's data stream failed (iOS; tapping hides it) -->
     <string name="timeline_error_text">Some records could not be loaded. Try reopening the tab.</string>
     <string name="timeline_error_dismiss">Dismiss</string>

@@ -171,6 +171,40 @@ struct TimelineMergeTests {
         #expect(groups[1].totalCost == 1_500)
     }
 
+    // MARK: - Planned/history split
+
+    @Test("days strictly after today split into the planned block; history keeps today and earlier")
+    func splitsPlannedFromHistory() {
+        let rows = TimelineMerge.rows(
+            operations: [
+                operation(id: 1, epochDay: 3_000), // future — planned
+                operation(id: 2, epochDay: 2_500), // future — planned
+                operation(id: 3, epochDay: 2_000), // TODAY — history, not planned
+                operation(id: 4, epochDay: 1_500), // past — history
+            ],
+            odometerEntries: [],
+        )
+        let groups = TimelineMerge.dayGroups(from: rows)
+        let split = TimelineMerge.splitPlanned(from: groups, todayEpochDay: 2_000)
+        // Newest-first order preserved in both halves, no day lost.
+        #expect(split.planned.map(\.epochDay) == [3_000, 2_500])
+        #expect(split.history.map(\.epochDay) == [2_000, 1_500])
+        // Rows ride along untouched.
+        #expect(split.planned[0].rows.map(\.id) == ["op-1"])
+        #expect(split.history[0].rows.map(\.id) == ["op-3"])
+    }
+
+    @Test("all-past feed splits into an empty planned block and the full history")
+    func allPastFeedHasEmptyPlannedBlock() {
+        let rows = TimelineMerge.rows(
+            operations: [operation(id: 1, epochDay: 20_000)],
+            odometerEntries: [odometerEntry(id: 7, epochDay: 19_000, km: 40_000)],
+        )
+        let split = TimelineMerge.splitPlanned(from: TimelineMerge.dayGroups(from: rows), todayEpochDay: 20_802)
+        #expect(split.planned.isEmpty)
+        #expect(split.history.map(\.epochDay) == [20_000, 19_000])
+    }
+
     // MARK: - Identity and field mapping
 
     @Test("row identity is namespaced, so equal ids from the two tables never collide")

@@ -120,14 +120,23 @@ struct TimelineTabView: View {
             if model.showsErrorBanner {
                 errorBannerSection
             }
+            // The planned block sits above the history feed — the split was
+            // already applied in the model, AFTER the merge and the filters.
+            // Hidden entirely when nothing is planned (no header, no divider).
+            if !model.plannedDayGroups.isEmpty {
+                plannedSection
+            }
             if model.dayGroups.isEmpty {
                 // While the current vehicle's streams are still delivering
                 // their first emissions the empty hint stays suppressed — it
                 // would flash on every vehicle switch (the feed is cleared
-                // before the new one answers).
+                // before the new one answers). With planned records on screen
+                // the settled history-empty case stays quiet too: «no records»
+                // would contradict the visible planned block (Android keeps
+                // the same rule for its whole-feed hint).
                 if model.isLoadingFeed {
                     feedLoadingSection
-                } else {
+                } else if model.plannedDayGroups.isEmpty {
                     noRecordsSection
                 }
             } else {
@@ -332,6 +341,31 @@ struct TimelineTabView: View {
         }
     }
 
+    /// The planned block between the (optional) filter bar and the history
+    /// feed (Android TimelineScreen): the localized «Запланировано»/Planned
+    /// header, then a quiet date label per future day with its rows in ITALIC
+    /// — the not-yet-happened mark — and a divider closing the block,
+    /// separating it from the history below.
+    private var plannedSection: some View {
+        Section {
+            ForEach(model.plannedDayGroups) { group in
+                Text(TimelineFormatters.dayText(group.epochDay))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                ForEach(group.rows) { row in
+                    TimelineFeedRow(row: row, italic: true)
+                }
+            }
+            Divider()
+                .listRowBackground(Color.clear)
+        } header: {
+            Text("timeline_planned_title")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .textCase(nil) // keep the header's own casing, no ALL CAPS
+        }
+    }
+
     private func daySection(_ group: TimelineDayGroup) -> some View {
         Section {
             ForEach(group.rows) { row in
@@ -372,6 +406,9 @@ struct TimelineTabView: View {
 /// standalone odometer reading. Unary by design — one view per List row.
 struct TimelineFeedRow: View {
     let row: TimelineRow
+    /// Italic primary text — the planned block's mark for not-yet-happened
+    /// records (Android slants the same texts in its planned block).
+    var italic = false
 
     /// Owns the currency @AppStorage read so a Settings pick re-renders the
     /// row's cost segment live (the formatter itself reads storage at body
@@ -383,6 +420,7 @@ struct TimelineFeedRow: View {
         case .operation(let operation):
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: operation.title)
+                    .italic(italic)
                 Text(verbatim: subtitle(operation))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -391,6 +429,7 @@ struct TimelineFeedRow: View {
         case .odometer(let odometer):
             VStack(alignment: .leading, spacing: 4) {
                 Text("timeline_odometer_change")
+                    .italic(italic)
                 Text(verbatim: TimelineFormatters.kilometers(odometer.km))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

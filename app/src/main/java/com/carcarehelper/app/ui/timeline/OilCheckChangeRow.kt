@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.carcarehelper.app.R
@@ -21,7 +22,8 @@ import kotlin.math.abs
  * An oil check that also moved the odometer, as one quiet row: the check's
  * title on the left, and on the right the level with its delta vs the
  * previous check plus the new reading (the block header carries the date).
- * Informational only — no tap target.
+ * Informational only — no tap target. [italic] slants the value — the
+ * planned block's mark for not-yet-happened records.
  */
 @Composable
 internal fun OilCheckChangeRow(
@@ -29,6 +31,7 @@ internal fun OilCheckChangeRow(
     levelPercent: Int,
     levelDeltaPercent: Int?,
     modifier: Modifier = Modifier,
+    italic: Boolean = false,
 ) {
     Row(
         modifier =
@@ -47,6 +50,7 @@ internal fun OilCheckChangeRow(
             text = oilCheckChangeValue(km, levelPercent, levelDeltaPercent),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
+            fontStyle = if (italic) FontStyle.Italic else null,
         )
     }
 }

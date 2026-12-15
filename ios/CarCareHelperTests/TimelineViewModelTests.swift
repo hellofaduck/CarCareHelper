@@ -325,4 +325,54 @@ struct TimelineViewModelTests {
         #expect(settled)
         #expect(model!.dayGroups.isEmpty)
     }
+
+    // MARK: - Planned block (future-dated records)
+
+    @Test("future-dated records feed the planned block; the history keeps today and earlier")
+    func plannedBlockSplitsFutureRecordsFromHistory() async throws {
+        let root = makeTempDirectory()
+        let dbURL = root.appendingPathComponent("carcare.db", isDirectory: false)
+        var dependencies: AppDependencies? = AppDependencies(databaseURL: dbURL)
+        var model: TimelineViewModel? = TimelineViewModel(dependencies: dependencies!, selection: SelectionStoreFixtures.ephemeral())
+        defer {
+            model?.stop()
+            model = nil
+            dependencies = nil
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let vehicleId = try await seedVehicle(in: dependencies!, name: "Daily")
+        // One future-dated record and one past one, relative to the model's
+        // today rule (PartsLogic.todayEpochDay — the Android
+        // LocalDate.now().toEpochDay() convention), so the test never ages out.
+        let today = PartsLogic.todayEpochDay()
+        try await seedOperation(in: dependencies!, vehicleId: vehicleId, epochDay: today + 7, title: "Planned service")
+        try await seedOperation(in: dependencies!, vehicleId: vehicleId, epochDay: today - 3, title: "Past service")
+        try await seedOdometer(in: dependencies!, vehicleId: vehicleId, epochDay: today - 10, km: 100_000)
+
+        model!.start()
+        let loaded = await waitUntil {
+            !model!.isLoadingFeed
+                && model!.plannedDayGroups.count == 1
+                // History: the past operation's day PLUS the standalone
+                // reading's day (carried by no operation).
+                && model!.dayGroups.count == 2
+        }
+        #expect(loaded)
+        // The future day sits in the planned block, the past day in history —
+        // latestOdometerKm is computed BEFORE the split and stays untouched.
+        #expect(model!.latestOdometerKm == 100_000)
+        if case .operation(let planned) = model!.plannedDayGroups.first?.rows.first {
+            #expect(planned.title == "Planned service")
+            #expect(planned.epochDay == today + 7)
+        } else {
+            Issue.record("expected a planned operation row, got \(model!.plannedDayGroups)")
+        }
+        if case .operation(let history) = model!.dayGroups.first?.rows.first {
+            #expect(history.title == "Past service")
+            #expect(history.epochDay == today - 3)
+        } else {
+            Issue.record("expected a history operation row, got \(model!.dayGroups)")
+        }
+    }
 }

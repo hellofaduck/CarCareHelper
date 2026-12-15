@@ -203,18 +203,25 @@ internal fun TimelineContent(
     // The merged (and, when the filters are on, filtered) feed grouped by day,
     // newest day first; within a group operations come first in repository
     // order (id, i.e. most recently added first), followed by the day's
-    // standalone odometer readings — then cut into LazyColumn entries: a year
-    // header whenever the year changes between consecutive blocks (the very
-    // first block opens its year too, so the current year is always visible).
+    // standalone odometer readings. Future-dated days split off into the
+    // planned block above the feed (a PRESENTATION split only — odometer
+    // stats, filters and the rows themselves stay untouched); the history
+    // feed is then cut into LazyColumn entries: a year header whenever the
+    // year changes between consecutive blocks (the very first block opens its
+    // year too, so the current year is always visible).
+    val todayEpochDay = remember { LocalDate.now().toEpochDay() }
+    val (plannedGroups, historyGroups) =
+        remember(state.rows, todayEpochDay) {
+            state.rows
+                .groupBy { row -> row.epochDay }
+                .entries
+                .sortedByDescending { group -> group.key }
+                .map { group -> group.key to group.value }
+                .partition { group -> group.first > todayEpochDay }
+        }
     val feedEntries =
-        remember(state.rows) {
-            timelineFeedEntries(
-                state.rows
-                    .groupBy { row -> row.epochDay }
-                    .entries
-                    .sortedByDescending { group -> group.key }
-                    .map { group -> group.key to group.value },
-            )
+        remember(historyGroups) {
+            timelineFeedEntries(historyGroups)
         }
 
     LazyColumn(
@@ -239,7 +246,11 @@ internal fun TimelineContent(
                 )
             }
         }
-        if (feedEntries.isEmpty()) {
+        // The planned block, then the history feed (grouped as before).
+        plannedBlockItems(plannedGroups, onEditOperation)
+        // The empty hint describes the whole feed, so it only makes sense
+        // when neither the planned block nor the history holds any rows.
+        if (plannedGroups.isEmpty() && feedEntries.isEmpty()) {
             item(key = NO_OPERATIONS_KEY) {
                 OperationsEmptyHint(
                     onAddOperation = onAddOperation,
@@ -337,13 +348,17 @@ private fun VehicleHero(
  * day total, then divider-separated rows — operations and the day's
  * standalone odometer readings (no card-in-card). The block sits on
  * `surfaceContainer` so the records separate subtly from the page surface.
+ * [italic] renders the rows' primary text in italic — the planned block
+ * (future-dated days) uses it to read as not-yet-happened (see
+ * TimelinePlannedBlock.kt).
  */
 @Composable
-private fun DayBlock(
+internal fun DayBlock(
     epochDay: Long,
     rows: List<TimelineRow>,
     onEditOperation: (OperationEntity) -> Unit,
     modifier: Modifier = Modifier,
+    italic: Boolean = false,
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -365,13 +380,15 @@ private fun DayBlock(
                         OperationRow(
                             texts = operationRowTexts(row.operation),
                             onClick = { onEditOperation(row.operation) },
+                            italic = italic,
                         )
-                    is TimelineRow.OdometerChange -> OdometerChangeRow(km = row.entry.km)
+                    is TimelineRow.OdometerChange -> OdometerChangeRow(km = row.entry.km, italic = italic)
                     is TimelineRow.OilCheckChange ->
                         OilCheckChangeRow(
                             km = row.km,
                             levelPercent = row.levelPercent,
                             levelDeltaPercent = row.levelDeltaPercent,
+                            italic = italic,
                         )
                 }
             }

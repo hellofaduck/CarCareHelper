@@ -183,6 +183,25 @@ enum TimelineMerge {
         }
         return groups
     }
+
+    /// Splits the day groups into the planned block — days strictly AFTER
+    /// `todayEpochDay` — and the history feed. A presentation split mirroring
+    /// Android's TimelineScreen: it happens AFTER the merge and the filters
+    /// (so the user's picks shrink the planned block with the history), the
+    /// rows themselves and the odometer stats are untouched, and the newest-
+    /// first order of both halves is preserved. Today itself is history.
+    /// `todayEpochDay` comes from `PartsLogic.todayEpochDay` — the app's one
+    /// `LocalDate.now().toEpochDay()` counterpart, zone semantics already
+    /// covered by its own tests.
+    static func splitPlanned(
+        from groups: [TimelineDayGroup],
+        todayEpochDay: Int64,
+    ) -> (planned: [TimelineDayGroup], history: [TimelineDayGroup]) {
+        (
+            groups.filter { $0.epochDay > todayEpochDay },
+            groups.filter { $0.epochDay <= todayEpochDay }
+        )
+    }
 }
 
 /// State holder of the Timeline tab (the counterpart of Android's
@@ -210,8 +229,14 @@ final class TimelineViewModel {
     /// timelineUiState computes it from the raw entries).
     private(set) var latestOdometerKm: Int32?
     /// The merged, filtered (when the filter bar shows) and day-grouped feed
-    /// of the selected car.
+    /// of the selected car — its HISTORY half (today and earlier). The
+    /// future-dated days ride separately in `plannedDayGroups`.
     private(set) var dayGroups: [TimelineDayGroup] = []
+    /// The feed's future-dated days — the planned block rendered above the
+    /// history (Android TimelineScreen's planned block). Filled by the SAME
+    /// merge + filter pipeline (so the picks shrink it with the history);
+    /// purely a presentation split — nothing else reads it.
+    private(set) var plannedDayGroups: [TimelineDayGroup] = []
     /// True until the first vehicles emission lands; gates the empty state so
     /// first launch never flashes «no car yet» over the loading frame.
     private(set) var initialLoading = true
@@ -501,7 +526,7 @@ final class TimelineViewModel {
 
     /// The full derived-feed pipeline, mirroring Android's `timelineUiState`
     /// (TimelineViewModel.kt:264-300): merge → option lists → coerce the pick
-    /// → filter only while the filter bar shows.
+    /// → filter only while the filter bar shows → planned/history split.
     private func rebuildDerivedState() {
         latestOdometerKm = odometerEntries.map(\.km).max()
         // "Show odometer changes" OFF collapses the standalone readings to an
@@ -519,7 +544,16 @@ final class TimelineViewModel {
         let visibleRows = showsFilterBar
             ? TimelineFiltering.filterRows(allRows, selection: filterSelection)
             : allRows
-        dayGroups = TimelineMerge.dayGroups(from: visibleRows)
+        // The planned/history split is the LAST step, after merge and filters
+        // (Android: the screen splits `state.rows` — presentation only; the
+        // today rule is the shared PartsLogic counterpart of the Android
+        // LocalDate.now().toEpochDay()).
+        let split = TimelineMerge.splitPlanned(
+            from: TimelineMerge.dayGroups(from: visibleRows),
+            todayEpochDay: PartsLogic.todayEpochDay(),
+        )
+        plannedDayGroups = split.planned
+        dayGroups = split.history
     }
 
     /// Room observation flows never fail in normal operation (a corrupt

@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.carcarehelper.app.R
@@ -25,13 +26,15 @@ import com.carcarehelper.app.ui.theme.CarCareHelperTheme
  * One service record as a row inside a day block: title and cost on the first
  * line, odometer and category on the second (the block header carries the
  * date). Card-free by design — the block itself is the surface. Tapping opens
- * the edit form.
+ * the edit form. [italic] slants the title — the planned block's mark for
+ * not-yet-happened records (the cost and the secondary line stay upright).
  */
 @Composable
 internal fun OperationRow(
     texts: OperationRowTexts,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    italic: Boolean = false,
 ) {
     Column(
         modifier =
@@ -49,6 +52,7 @@ internal fun OperationRow(
                 text = texts.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                fontStyle = if (italic) FontStyle.Italic else null,
                 modifier = Modifier.weight(1f),
             )
             if (texts.costText != null) {
