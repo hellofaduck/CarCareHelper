@@ -47,7 +47,7 @@ xcuserdata/
 .zcode/skills/data-layer-footguns/
 .zcode/skills/kmp-architecture-footguns/
 
-# Private business docs (store-release plan etc.) — local-only, never in the
-# public repo; public pointers live in docs/PUBLISHING.md
+# Private business docs (the commercial release plan etc.) — local-only,
+# never in the public repo; public pointers live in docs/PUBLISHING.md
 docs-private/
 
