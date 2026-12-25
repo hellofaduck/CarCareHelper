@@ -1,22 +1,47 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "NSCalendarsWriteOnlyAccessUsageDescription": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CarCareHelper needs write-only calendar access to open a pre-filled event for a plan's due date. The event is only saved when you confirm it in the system calendar editor."
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "CarCare"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "CarCareHelper"
+          }
+        }
+      }
+    },
+    "NSCalendarsWriteOnlyAccessUsageDescription" : {
+      "comment" : "Privacy - Calendars Write Only Usage Description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarCareHelper needs write-only calendar access to open a pre-filled event for a plan's due date. The event is only saved when you confirm it in the system calendar editor."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Приложению CarCareHelper нужен доступ к календарю только для записи, чтобы открыть предзаполненное событие на дату плановой работы. Событие сохранится только после подтверждения в системном редакторе календаря."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложению CarCareHelper нужен доступ к календарю только для записи, чтобы открыть предзаполненное событие на дату плановой работы. Событие сохранится только после подтверждения в системном редакторе календаря."
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }
