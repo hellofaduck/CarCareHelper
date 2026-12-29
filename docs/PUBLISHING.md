@@ -259,6 +259,11 @@ feature, docs — and the scheduled run ends as a green no-op printing
   pinned new head (`gh workflow run ci.yml --ref <branch> -f ref=<sha>` —
   workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
   for the check, merge again.
+- The head sha is ALWAYS resolved from the git ref (`git ls-remote origin
+  refs/heads/<branch>`), never from the PR API: `headRefOid` lags the branch
+  for minutes after `update-branch`, and a live run (52539654230) dispatched
+  and waited on stale pre-update shas while the true tips went green — the
+  ref is synchronous truth, the same thing the merge itself evaluates.
 - Dispatch failure (`SKIPPED-DISPATCH`): e.g. a stale branch whose ci.yml
   predates the `workflow_dispatch` trigger — dependabot rebases the branch
   and next Friday it works.
