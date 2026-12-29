@@ -4,12 +4,23 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      # Deterministic cadence: PRs land Thursday 10:00 MSK, the release
+      # workflow sweeps them Friday 07:00 UTC — a day of CI head start
+      # (docs/PUBLISHING.md "Weekly automated dependency releases").
+      day: "thursday"
+      time: "10:00"
+      timezone: "Europe/Moscow"
+    # Denylisted/risky PRs deliberately linger for manual review and must not
+    # crowd safe updates out of the default limit of 5.
+    open-pull-requests-limit: 10
 
   - package-ecosystem: docker
     directory: /docker
     schedule:
       interval: weekly
+      day: "thursday"
+      time: "10:00"
+      timezone: "Europe/Moscow"
     ignore:
       # Builder image stays on the JDK LTS line: detekt 1.23 caps
       # --jvm-target at 22, so a JDK 24 base image fails lint outright
@@ -22,3 +33,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: "thursday"
+      time: "10:00"
+      timezone: "Europe/Moscow"
+    # Denylisted/risky PRs deliberately linger for manual review and must not
+    # crowd safe updates out of the default limit of 5.
+    open-pull-requests-limit: 10

@@ -5,8 +5,16 @@ on:
     branches: [main]
   pull_request:
   # Reusable pipeline: .github/workflows/release.yml calls this so a release
-  # gates on exactly the same green build/test/lint/scans as CI.
+  # gates on exactly the same green build/test/lint/scans as CI. The ref
+  # input lets the release pipeline pin the POST-merge tree (the scheduled
+  # run's github.sha predates the automerge job's merges); empty on push/PR
+  # triggers → the event's own commit.
   workflow_call:
+    inputs:
+      ref:
+        description: Commit to validate; empty = the triggering event's sha
+        required: false
+        type: string
 
 # GitHub runners are amd64 — same Dockerfile, native there (Rosetta is only a
 # local fallback on Apple Silicon).
@@ -26,6 +34,9 @@ jobs:
         with:
           # gitleaks scans full git history
           fetch-depth: 0
+          # Caller-supplied pin (release.yml post-merge tip) wins; empty on
+          # push/PR triggers → the event's own commit.
+          ref: ${{ inputs.ref || github.sha }}
 
       # The bind-mounted cache dir must exist and be writable by the container's
       # non-root builder user (same pattern as the android-home pre-create).

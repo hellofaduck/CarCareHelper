@@ -1,18 +1,34 @@
-# Tag-driven release (docs/PUBLISHING.md "Auto-update" contracts). Push a
-# vX.Y.Z tag — created by `scripts/release.sh bump` — and this publishes a
-# GitHub Release whose APK asset name and `sha256:` body line the in-app
-# self-updater parses. Required secrets (one-time, printed by
-# `scripts/release.sh init`): KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS,
-# KEY_PASSWORD.
+# Release pipeline (docs/PUBLISHING.md — "Auto-update" contracts and "Weekly
+# automated dependency releases"). Three triggers share one job graph:
+#   - push of a vX.Y.Z tag — the manual path, unchanged: `scripts/release.sh
+#     bump` created the tag and it already matches app versionName.
+#   - schedule, Friday 07:00 UTC (10:00 MSK) — merge the week's safe
+#     dependabot PRs, then publish a patch release if EVERY commit since the
+#     last tag is a dependency bump (the gate). Nothing to ship = a green
+#     no-op run that finishes in minutes.
+#   - workflow_dispatch — the same weekly logic, on demand.
+#
+# The only push happens from the release job, after every validation. A
+# GITHUB_TOKEN push does NOT re-trigger workflows (GitHub's recursion guard),
+# so publishing cannot loop — do not "fix" that.
+#
+# Required secrets (one-time, printed by `scripts/release.sh init`):
+# KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
 name: release
 
 on:
   push:
     tags: ['v*.*.*']
+  schedule:
+    # Friday 07:00 UTC = 10:00 MSK — one day after dependabot's Thursday sweep
+    # (.github/dependabot.yml pins that cadence), so every PR had a day of CI.
+    - cron: '0 7 * * 5'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write        # release commit + tag push, GitHub Release creation
+  pull-requests: write   # update-branch + squash-merge the dependabot PRs
+  actions: write         # one rerun of failed jobs on a red dependabot head
 
 # Never publish two releases concurrently; a second run queues.
 concurrency:
@@ -25,27 +41,147 @@ env:
   BUILDER_ARCH: amd64
 
 jobs:
-  # Reusing ci.yml keeps ONE definition of the pipeline: a release can only
-  # publish what CI would accept (build, test, lint, gitleaks, osv-scanner).
-  # Reusable workflows are called at JOB level (a step-level `uses:` would be
-  # resolved as a composite action). Trade-off: the builder image is rebuilt
-  # on each job's fresh runner.
-  check:
-    uses: ./.github/workflows/ci.yml
-
-  release:
-    needs: check
+  # Classifies and merges the safe dependabot PRs, then resolves what the rest
+  # of the pipeline should look at. On an infrastructure failure here the
+  # outputs stay empty and nothing ships — the run is red on purpose, and the
+  # next scheduled run retries whatever survived.
+  automerge:
     runs-on: ubuntu-latest
+    # The script's own TIME_BUDGET_MIN (240) plus slack for the CI waits.
+    timeout-minutes: 300
+    outputs:
+      new_sha: ${{ steps.resolve.outputs.new_sha }}
+      release_candidate: ${{ steps.resolve.outputs.release_candidate }}
     steps:
       - uses: actions/checkout@v7
         with:
           # tag gate + git-cliff changelog need full history and tags
           fetch-depth: 0
 
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge safe dependabot updates
+        # Tag pushes must never race merges into a release: a tag-triggered
+        # run publishes exactly the tagged tree and nothing else.
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TIME_BUDGET_MIN: 240
+        run: scripts/automerge-dependabot.sh
+
+      - name: Resolve pipeline outputs
+        id: resolve
+        run: |
+          git fetch origin main
+          if [ "${{ github.event_name }}" = "push" ]; then
+            # Tag mode: pin to the event sha so the release job's guard
+            # passes trivially (schedule mode needs the real post-merge tip).
+            echo "new_sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "release_candidate=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The commits automerge just landed live on origin/main, NOT under
+          # this checkout's HEAD (still the cron-time tip) — gate the fresh
+          # tip, not HEAD.
+          new_sha="$(git rev-parse origin/main)"
+          echo "new_sha=$new_sha" >> "$GITHUB_OUTPUT"
+          git checkout -q --detach "$new_sha"
+          out="$(scripts/release.sh gate)"
+          echo "$out"
+          case "$out" in
+            RELEASE_CANDIDATE*) echo "release_candidate=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "release_candidate=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  # Reusing ci.yml keeps ONE definition of the pipeline: a release can only
+  # publish what CI would accept (build, test, lint, gitleaks, osv-scanner).
+  # Reusable workflows are called at JOB level (a step-level `uses:` would be
+  # resolved as a composite action). The ref pins the POST-merge tree: the
+  # scheduled run's github.sha is the tip at cron time, BEFORE the automerge
+  # job merged anything, so CI must validate new_sha instead.
+  check:
+    needs: [automerge]
+    if: needs.automerge.outputs.release_candidate == 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.automerge.outputs.new_sha || github.sha }}
+
+  release:
+    needs: [automerge, check]
+    # automerge is listed explicitly because transitive needs are not in the
+    # needs context; needs.check.result makes sure a failed CI run can never
+    # be followed by a publish.
+    if: needs.automerge.outputs.release_candidate == 'true' && needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Pin the exact tree CI validated (schedule mode: the post-merge
+          # tip — the checkout default would be the cron-time github.sha).
+          # Tag gate + git-cliff changelog need full history and tags.
+          ref: ${{ needs.automerge.outputs.new_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Guard (main did not move during check)
+        id: guard
+        run: |
+          expected="${{ needs.automerge.outputs.new_sha }}"
+          if [ "${{ github.event_name }}" != "push" ]; then
+            # The pinned checkout would compare HEAD to itself — re-fetch so
+            # "main did not move during the (long) check job" is actually
+            # tested against the current remote state.
+            git fetch origin main
+            expected="$(git rev-parse origin/main)"
+          fi
+          if [ "$(git rev-parse HEAD)" != "$expected" ]; then
+            echo "NO-RELEASE: main moved during the check — nothing is lost, the next run retries"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release tag
+        id: resolve_tag
+        if: steps.guard.outputs.ok == 'true'
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            out="$(scripts/release.sh auto-bump)"
+            echo "$out"
+            last="$(printf '%s\n' "$out" | tail -n 1)"
+            case "$last" in
+              RELEASE_TAG=*) tag="${last#RELEASE_TAG=}" ;;
+              NO-RELEASE:*)
+                echo "Clean skip — see the gate line above."
+                echo "release_tag=" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
+              *)
+                echo "auto-bump produced no RELEASE_TAG/NO-RELEASE line" >&2
+                exit 1
+                ;;
+            esac
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "release_tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # Everything below runs only for a real release tag — a clean skip
+      # (guard said no, or the gate said NO-RELEASE) ends the job green here.
       - name: Tag gate (latest tag == app versionName)
+        if: steps.resolve_tag.outputs.release_tag != ''
         run: scripts/release.sh verify-tag
 
       - name: Restore release signing material from secrets
+        if: steps.resolve_tag.outputs.release_tag != ''
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -67,11 +203,13 @@ jobs:
           chmod 600 release/carcarehelper-release.jks release/keystore.properties
 
       - name: Build signed release APK (Docker, zipalign + apksigner in-container)
+        if: steps.resolve_tag.outputs.release_tag != ''
         run: |
           docker compose build
           scripts/release-build.sh
 
       - name: Stage release artifacts (updater asset-name contract)
+        if: steps.resolve_tag.outputs.release_tag != ''
         run: |
           VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
           VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)"
@@ -91,6 +229,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Generate SBOM (CycloneDX, Docker)
+        if: steps.resolve_tag.outputs.release_tag != ''
         run: |
           docker compose run --rm sbom
           # :app:cyclonedxBom (aggregate) default output for plugin 3.5.1;
@@ -101,6 +240,7 @@ jobs:
           cp "$BOM" "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}-sbom.json"
 
       - name: Generate changelog (git-cliff from builder image, pinned binary)
+        if: steps.resolve_tag.outputs.release_tag != ''
         run: |
           # git-cliff is pinned (GIT_CLIFF_VERSION) and checksum-verified inside
           # docker/Dockerfile — same single-image strategy as the rest of the
@@ -111,11 +251,35 @@ jobs:
           # to the annotated tag message body then.
           BODY="$(printf '%s\n' "$NOTES" | grep -v '^## \[' | sed '/^[[:space:]]*$/d' || true)"
           if [ -z "$BODY" ]; then
-            NOTES="$(git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME")"
+            NOTES="$(git tag -l --format='%(contents:body)' "$RELEASE_TAG")"
           fi
           printf '%s\n' "$NOTES" > dist/release-notes.md
 
+      - name: Upload release artifacts (run archive)
+        if: steps.resolve_tag.outputs.release_tag != ''
+        uses: actions/upload-artifact@v7
+        with:
+          # Insurance: if anything below fails, the built APK is recoverable
+          # from the run page without a rebuild.
+          name: release-dist
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Push release commit and tag
+        # Tag-push runs never push (the tag is already on the remote). This
+        # is the scheduled/dispatch path's ONLY push and it happens after all
+        # validations. The checkout pinned a sha (detached HEAD), so push
+        # HEAD:main — a plain "main" refspec has no local branch to push.
+        # NOTE: pushing a commit without check runs to a protected main needs
+        # the repo's branch protection to allow the workflow's bot (see
+        # docs/PUBLISHING.md "Weekly automated dependency releases"). --atomic:
+        # if the protection rejects the main refspec, the tag must NOT land
+        # either — an orphan tag with a release would strand the version.
+        if: github.event_name != 'push' && steps.resolve_tag.outputs.release_tag != ''
+        run: git push --atomic origin HEAD:main "$RELEASE_TAG"
+
       - name: Create GitHub Release
+        if: steps.resolve_tag.outputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,8 +299,11 @@ jobs:
           # fail BEFORE publishing if the line is missing or malformed.
           grep -Eq '^sha256: [0-9a-f]{64}$' dist/release-body.md \
             || { echo "FATAL: sha256 line missing/malformed in release body"; cat dist/release-body.md; exit 1; }
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
+          # On the schedule/dispatch path the tag was just pushed by the step
+          # above, so --verify-tag sees it on the remote; on the tag path it
+          # was pushed by the release author.
+          gh release create "$RELEASE_TAG" \
+            --title "$RELEASE_TAG" \
             --notes-file dist/release-body.md \
             --verify-tag \
             "dist/CarCareHelper-${VERSION_NAME}-${VERSION_CODE}.apk" \
