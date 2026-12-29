@@ -242,26 +242,63 @@ feature, docs — and the scheduled run ends as a green no-op printing
 
 ### Failure modes (nothing is lost — next week retries)
 
+- Readiness is judged by the REQUIRED check (`REQUIRED_CHECK_NAME`, default
+  `pipeline` — the ci.yml job name, which is exactly the check-run name
+  GitHub attaches) on the PINNED head sha, never by "all checks pass": a live
+  run (52536322599) saw an unrelated repo-level check sitting green next to a
+  missing required one.
+- The lesson that cost that live run and shaped the merge flow: update-branch
+  from inside a workflow pushes with GITHUB_TOKEN, and token pushes trigger
+  NO workflows — the new head never gets the required check (a
+  "recursion-guard orphan") and protection correctly rejects the merge, while
+  fresh dependabot heads DO carry real CI (dependabot's own pushes are not
+  token-bound). Hence merge-first — a green head merges as-is, no
+  update-branch, no extra CI — and only on a base-policy rejection (or a
+  MISSING check: the required check never appeared within `REQUIRED_GRACE_MIN`,
+  default 4 min) ONE recovery cycle: update-branch, dispatch ci.yml onto the
+  pinned new head (`gh workflow run ci.yml --ref <branch> -f ref=<sha>` —
+  workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
+  for the check, merge again.
+- Dispatch failure (`SKIPPED-DISPATCH`): e.g. a stale branch whose ci.yml
+  predates the `workflow_dispatch` trigger — dependabot rebases the branch
+  and next Friday it works.
 - Red CI on a safe PR: failed jobs are rerun ONCE (Maven Central 429s are the
   known flake family); still red → the PR is skipped.
 - CI pending beyond `PER_PR_WAIT_MIN` (45 min): the PR is skipped as slow CI.
 - Time budget (`TIME_BUDGET_MIN`, 240 min) exhausted: leftovers are reported
   (`LEFT-BUDGET`) and retried next Friday.
-- Merge rejected (e.g. a conflict after an earlier cascade merge moved
-  main): skipped; dependabot rebases the branch on its own.
+- Merge rejected twice, or for non-policy reasons: skipped; dependabot
+  rebases the branch on its own.
 - If main moves during the long check job, the release job's guard ends the
   run cleanly before anything is published.
 - The built APK is uploaded as a run artifact (`release-dist`) before the
   release/push steps, so a late failure never loses the build.
 
-### One-time repo setting + disabling
+### One-time owner action for the release push + disabling
 
-Pushing the release commit (which has no check runs of its own) to the
-protected main requires the branch protection to allow the workflow's bot —
-add `github-actions[bot]` to the bypass list ("Allow specified actors to
-bypass") alongside the `enforce_admins=false` owner exemption. To switch the
-automation off entirely: `gh workflow disable release` stops merging AND
-releasing (including the tag path — re-enable it for manual releases).
+The schedule path's ONLY push lands the bump commit on protected main. The
+repo uses classic branch protection with a required status check
+("pipeline"), and GitHub applies required checks to direct pushes: the owner
+(admin, `enforce_admins=false`) bypasses them — that is why manual
+`release.sh` pushes work — but `github-actions[bot]` does not, and classic
+protection has no per-actor bypass list. Its push is rejected at pre-receive;
+the workflow pushes with `--atomic`, so a rejection strands no tag and
+publishes nothing. To let the weekly automation publish, do ONE of:
+
+- **Recommended — ruleset:** Settings → Rules → New branch ruleset for `main`
+  with the same rules as today (required check "pipeline", branches up to
+  date, no force pushes) and `github-actions[bot]` in the bypass list
+  ("Allow specified actors to bypass"); or
+- **Alternative — owner token:** keep classic protection and store an
+  owner-identity fine-grained PAT (contents:write, this repo only) as the
+  Actions secret `RELEASE_PUSH_TOKEN`, used only by the push step. Not
+  recommended: a token in secrets outlives review of future workflow edits.
+
+Until then the weekly runs still MERGE the safe PRs; they end red at the
+push step ONLY when there is actually something to release — never partially
+published. To switch the automation off entirely: `gh workflow disable
+release` stops merging AND releasing (including the tag path — re-enable it
+for manual releases).
 
 The workflow's own pushes do NOT re-trigger it: GitHub refuses workflow
 events created by GITHUB_TOKEN (recursion guard) — do not "fix" that.

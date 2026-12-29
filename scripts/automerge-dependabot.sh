@@ -3,10 +3,19 @@
 # dependency releases (docs/PUBLISHING.md "Weekly automated dependency
 # releases").
 #
-# Why a cascade: branch protection requires every head to be up to date with
-# main AND green. Merging one PR moves main, so the next PR must be updated
-# and re-tested before IT can merge — strictly one-by-one, waiting for CI in
-# between. Whatever does not make it into this run's budget survives for the
+# Why merge-first, not update-then-merge: readiness is judged by the REQUIRED
+# check (REQUIRED_CHECK_NAME, default "pipeline" — the ci.yml job name, which
+# is exactly the check-run name GitHub attaches) on the PINNED head sha, and
+# fresh dependabot heads already carry it (dependabot's own pushes get CI). A
+# green head therefore merges as-is, with no extra CI. update-branch is NOT
+# used proactively: it pushes with GITHUB_TOKEN, and token pushes trigger NO
+# workflows (recursion guard) — run 52536322599 left two orphan heads with no
+# "pipeline" check at all, and protection correctly rejected both merges.
+# When a head cannot be merged as-is (base-policy rejection) or its required
+# check never even appeared (MISSING within REQUIRED_GRACE_MIN), ONE recovery
+# cycle runs: update-branch, dispatch ci.yml onto the pinned new head
+# (workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
+# for the check, merge again. Whatever still does not merge survives for the
 # next scheduled run; skips are normal outcomes, not failures (exit stays 0 —
 # only broken auth/gh/network exit 1).
 #
@@ -23,21 +32,42 @@
 #   scripts/automerge-dependabot.sh --selftest   # classifier vectors, no gh/network
 #
 # Env: GH_TOKEN (Actions: github.token; locally: the gh compose service),
-# TIME_BUDGET_MIN (default 240), PER_PR_WAIT_MIN (default 45).
+# TIME_BUDGET_MIN (default 240), PER_PR_WAIT_MIN (default 45),
+# REQUIRED_CHECK_NAME (default "pipeline" — must match the ci.yml job name),
+# REQUIRED_GRACE_MIN (default 4; the required check not appearing on the
+# pinned sha within this many minutes means CI is never coming).
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
 
 TIME_BUDGET_MIN="${TIME_BUDGET_MIN:-240}"
 PER_PR_WAIT_MIN="${PER_PR_WAIT_MIN:-45}"
+REQUIRED_CHECK_NAME="${REQUIRED_CHECK_NAME:-pipeline}"
+REQUIRED_GRACE_MIN="${REQUIRED_GRACE_MIN:-4}"
 BUDGET_DEADLINE=0    # set after flag parsing
-FAILED_LINKS=""      # failed check links of the PR currently processed
+FAILED_LINKS=""      # failed check details_urls of the sha currently judged
+PR_SHA=""
+PR_BRANCH=""
+MERGE_ERR=""
 
-# gh embeds gojq (`--jq`) — the local alpine gh image has no jq binary, and
-# Actions runners should not need one either. Terminal buckets only: pass /
-# fail / cancel (a cancelled check blocks protection like a red one);
-# "skipping" never blocks a merge.
-CHECKS_JQ='if length == 0 then "EMPTY" elif ([.[] | select(.bucket == "pending")] | length) > 0 then "PENDING" elif ([.[] | select(.bucket == "fail" or .bucket == "cancel")] | length) > 0 then "FAIL:" + ([.[] | select(.bucket == "fail" or .bucket == "cancel") | (.link // "")] | join(",")) else "PASS" end'
+# gh embeds gojq (`--jq`, also on `gh api`) — the local alpine gh image has no
+# jq binary, and Actions runners should not need one either. Verdicts over the
+# check runs of ONE pinned sha (the live run 52536322599 lesson: "no failing
+# checks" is meaningless — an unrelated repo-level check can sit green next to
+# a MISSING required check):
+#   RED    any failure/timed_out/cancelled, plus action_required/
+#          startup_failure (both leave protection unsatisfied) — details_urls
+#          ride along for the rerun attempt
+#   GREEN  the required check concluded success and nothing is red
+#   REQWAIT/WAIT/EMPTY — keep polling; the grace and PER_PR caps decide
+#          MISSING vs SLOW. "skipping" never blocks, same as before.
+RED_SEL='.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled" or .conclusion == "action_required" or .conclusion == "startup_failure"'
+CHECKRUNS_JQ="if (.check_runs | length) == 0 then \"EMPTY\" \
+elif ([.check_runs[] | select($RED_SEL)] | length) > 0 then \"RED:\" + \
+([.check_runs[] | select($RED_SEL) | (.details_url // \"\")] | join(\",\")) \
+elif ([.check_runs[] | select(.name == \"$REQUIRED_CHECK_NAME\" and .conclusion == \"success\")] | length) > 0 then \"GREEN\" \
+elif ([.check_runs[] | select(.name == \"$REQUIRED_CHECK_NAME\")] | length) > 0 then \"REQWAIT\" \
+else \"WAIT\" end"
 
 usage() {
     echo "usage: automerge-dependabot.sh [--dry-run] [--selftest]" >&2
@@ -213,33 +243,90 @@ budget_left() {
     [ "$(date +%s)" -lt "$BUDGET_DEADLINE" ]
 }
 
-# Poll PR checks until every one has a terminal bucket. Empty list counts as
-# pending: CI may not have started yet. Returns 0 green, 2 red (links of the
-# red checks in FAILED_LINKS), 3 deadline (per-PR cap or global budget).
+# Poll the check runs of ONE pinned sha. The caller captures the sha BEFORE
+# the loop and it is never re-resolved here — a mid-wait re-resolve could
+# silently judge a different tree than the one a merge would ship. Returns:
+#   0 GREEN   required check succeeded, nothing red
+#   2 RED     something is red — failed details_urls in FAILED_LINKS
+#   3 SLOW    required check seen but not green beyond PER_PR_WAIT_MIN
+#             (also the budget-exhausted exit; the caller re-checks budget_left
+#             to label it LEFT-BUDGET)
+#   4 MISSING required check never appeared within REQUIRED_GRACE_MIN — the
+#             recursion-guard orphan-head signature: CI is never coming
 wait_checks() {
-    local num="$1" out
-    local deadline=$(( $(date +%s) + PER_PR_WAIT_MIN * 60 ))
+    local sha="$1" out seen_required=false
+    local wait_deadline=$(( $(date +%s) + PER_PR_WAIT_MIN * 60 ))
+    local grace_deadline=$(( $(date +%s) + REQUIRED_GRACE_MIN * 60 ))
+    FAILED_LINKS=""
     while :; do
-        out="$(gh pr checks "$num" --json bucket,link --jq "$CHECKS_JQ" 2>/dev/null || true)"
+        # GH_REPO (exported in main) fills the {owner}/{repo} placeholders.
+        out="$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs" \
+            --jq "$CHECKRUNS_JQ" 2>/dev/null || true)"
         case "$out" in
-        PASS) return 0 ;;
-        FAIL:*)
-            FAILED_LINKS="${out#FAIL:}"
+        GREEN) return 0 ;;
+        RED:*)
+            FAILED_LINKS="${out#RED:}"
             return 2
             ;;
-        PENDING | EMPTY | "") : ;;
+        REQWAIT) seen_required=true ;;
+        WAIT | EMPTY | "") : ;;
         esac
-        if ! budget_left || [ "$(date +%s)" -ge "$deadline" ]; then
+        if ! budget_left; then
             return 3
+        fi
+        if [ "$seen_required" = true ] && [ "$(date +%s)" -ge "$wait_deadline" ]; then
+            return 3
+        fi
+        if [ "$seen_required" = false ] && [ "$(date +%s)" -ge "$grace_deadline" ]; then
+            return 4
         fi
         sleep 60
     done
 }
 
+# Pin a PR's head BEFORE judging it: every verdict below refers to exactly
+# this tree, and a concurrent dependabot rebase must not change what we
+# tested. Sets PR_SHA and PR_BRANCH; non-zero when the head is unreadable.
+pr_head() {
+    local line
+    line="$(gh pr view "$1" --json headRefOid,headRefName \
+        --jq '"\(.headRefOid)\t\(.headRefName)"' 2>/dev/null || true)"
+    case "$line" in
+    *$'\t'*)
+        PR_SHA="${line%%$'\t'*}"
+        PR_BRANCH="${line#*$'\t'}"
+        [ -n "$PR_SHA" ] && return 0
+        ;;
+    esac
+    return 1
+}
+
+# Base-policy rejections mean "protection not satisfied on this head" — stale
+# head, or the required check missing (the recursion-guard orphan case). Both
+# are recoverable by one update-branch + dispatch cycle. Anything else is a
+# real refusal: do not retry it.
+is_base_policy_rejection() {
+    local msg
+    msg="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    case "$msg" in
+    *"not up to date"* | *"required status check"* | *"base branch policy"* | *"prohibits"*) true ;;
+    *) false ;;
+    esac
+}
+
+# Attempt the squash merge; rejection text lands in MERGE_ERR verbatim (the
+# policy matcher scans it multiline; printers take the first line).
+merge_pr() {
+    if MERGE_ERR="$(gh pr merge "$1" --squash --delete-branch 2>&1)"; then
+        return 0
+    fi
+    return 1
+}
+
 # ONE rerun attempt of the failed jobs (Maven Central 429s are the known
-# flake family). Run id comes from the check link; requires actions:write,
-# granted at the workflow level. Links without a run id (commit statuses)
-# simply cannot rerun.
+# flake family). Run id comes from the failed check's details_url; requires
+# actions:write, granted at the workflow level. URLs without a run id (or
+# commit statuses without details) simply cannot rerun.
 rerun_failed() {
     local ids id
     ids="$(printf '%s' "$FAILED_LINKS" | tr ',' '\n' \
@@ -256,11 +343,12 @@ rerun_failed() {
     return 0
 }
 
-# The real-mode cascade for one SAFE PR: update-branch → wait CI → (one
-# rerun) → merge. Any negative outcome skips; the next scheduled run retries
-# whatever survived.
+# The real-mode cascade for one SAFE PR: pin the head, judge ITS checks,
+# merge if the required check is green — update-branch only as part of the
+# recovery cycle, never proactively. Any negative outcome skips; the next
+# scheduled run retries whatever survived.
 process_safe() {
-    local num="$1" dep="$2" from="$3" to="$4" wait_rc=0 merge_out
+    local num="$1" dep="$2" from="$3" to="$4" rc=0
 
     if ! budget_left; then
         printf 'LEFT-BUDGET: #%s %s %s -> %s (TIME_BUDGET_MIN=%s exhausted)\n' \
@@ -269,60 +357,150 @@ process_safe() {
         return 0
     fi
 
-    # Branch protection demands an up-to-date head: fold main into the PR
-    # branch (this re-runs CI). Not behind → GitHub rejects the call and the
-    # existing green CI still counts; a conflict leaves the merge attempt to
-    # be rejected below (dependabot rebases the branch on its own).
-    if ! gh pr update-branch "$num" >/dev/null 2>&1; then
-        echo "automerge: #$num branch not updated (already current, or conflict)" >&2
+    if ! pr_head "$num"; then
+        printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (cannot read PR head — closed or branch deleted?)\n' \
+            "$num" "$dep" "$from" "$to"
+        skipped=$((skipped + 1))
+        return 0
     fi
+    local head_sha="$PR_SHA"
 
-    if wait_checks "$num"; then
-        :
-    else
-        wait_rc=$?
-    fi
-    if [ "$wait_rc" -eq 2 ]; then
+    rc=0
+    wait_checks "$head_sha" || rc=$?
+    if [ "$rc" -eq 2 ]; then
         rerun_failed
         # Give the rerun time to flip the checks to pending before judging.
         sleep 30
-        if wait_checks "$num"; then
-            wait_rc=0
-        else
-            wait_rc=$?
-        fi
+        rc=0
+        wait_checks "$head_sha" || rc=$?
     fi
-    case "$wait_rc" in
-    0) : ;;
+
+    if [ "$rc" -eq 0 ]; then
+        # Primary weekly path: fresh green heads merge straight — no
+        # update-branch, no extra CI.
+        if merge_pr "$num"; then
+            printf 'AUTOMERGED: #%s %s %s -> %s\n' "$num" "$dep" "$from" "$to"
+            merged=$((merged + 1))
+            git fetch origin main >/dev/null 2>&1 || true
+            return 0
+        fi
+        if is_base_policy_rejection "$MERGE_ERR"; then
+            recovery_cycle "$num" "$dep" "$from" "$to"
+            return 0
+        fi
+        printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (merge rejected: %s)\n' \
+            "$num" "$dep" "$from" "$to" "$(printf '%s' "$MERGE_ERR" | head -n 1)"
+        skipped=$((skipped + 1))
+        return 0
+    fi
+
+    case "$rc" in
     2)
         printf 'SKIPPED-RED-CI: #%s %s %s -> %s (still red after one rerun)\n' \
             "$num" "$dep" "$from" "$to"
         skipped=$((skipped + 1))
-        return 0
         ;;
     3)
         if budget_left; then
-            printf 'SKIPPED-SLOW-CI: #%s %s %s -> %s (pending beyond PER_PR_WAIT_MIN=%s)\n' \
-                "$num" "$dep" "$from" "$to" "$PER_PR_WAIT_MIN"
+            printf 'SKIPPED-SLOW-CI: #%s %s %s -> %s (%s pending beyond PER_PR_WAIT_MIN=%s)\n' \
+                "$num" "$dep" "$from" "$to" "$REQUIRED_CHECK_NAME" "$PER_PR_WAIT_MIN"
         else
             printf 'LEFT-BUDGET: #%s %s %s -> %s (TIME_BUDGET_MIN=%s exhausted)\n' \
                 "$num" "$dep" "$from" "$to" "$TIME_BUDGET_MIN"
         fi
         skipped=$((skipped + 1))
-        return 0
+        ;;
+    4)
+        # Orphan head: the required check never even started (update-branch'd
+        # by an earlier run, or CI was never triggered). Same recovery as a
+        # policy rejection — the dispatch is what gives the head its check.
+        recovery_cycle "$num" "$dep" "$from" "$to"
         ;;
     esac
+    return 0
+}
 
-    # NO --admin on purpose: protection must be genuinely satisfied.
-    if ! merge_out="$(gh pr merge "$num" --squash --delete-branch 2>&1)"; then
-        printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (merge rejected: %s)\n' \
-            "$num" "$dep" "$from" "$to" "$(printf '%s' "$merge_out" | head -n 1)"
+# ONE recovery cycle for heads protection cannot merge as-is: fold main in
+# (update-branch), then MAKE the required check exist on the new head by
+# dispatching ci.yml, wait, merge again. Why the dispatch works where the
+# update-branch push silently didn't: the GITHUB_TOKEN recursion guard blocks
+# push/pull_request events from token pushes, but workflow_dispatch is the
+# one event a token may still trigger. `--ref <branch>` resolves ci.yml ON
+# THAT BRANCH — dependabot branches always carry main's latest ci.yml because
+# protection forces up-to-date merges — and the `-f ref=<sha>` input pins the
+# checkout to the exact head, so a concurrent dependabot rebase cannot desync
+# what CI validates from what the check attaches to.
+recovery_cycle() {
+    local num="$1" dep="$2" from="$3" to="$4" rc=0 dispatch_err
+
+    # "No commits between" (= already current) is fine: the head stays as-is
+    # and the dispatch below is precisely what gives it a required check. A
+    # conflict leaves the merge attempt to be rejected again (dependabot
+    # rebases the branch on its own).
+    if ! gh pr update-branch "$num" >/dev/null 2>&1; then
+        echo "automerge: #$num branch not updated (already current, or conflict)" >&2
+    fi
+
+    if ! pr_head "$num"; then
+        printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (cannot re-read PR head after update-branch)\n' \
+            "$num" "$dep" "$from" "$to"
         skipped=$((skipped + 1))
         return 0
     fi
-    printf 'AUTOMERGED: #%s %s %s -> %s\n' "$num" "$dep" "$from" "$to"
-    merged=$((merged + 1))
-    git fetch origin main >/dev/null 2>&1 || true
+    local new_sha="$PR_SHA" new_branch="$PR_BRANCH"
+
+    if ! dispatch_err="$(gh workflow run ci.yml --ref "$new_branch" -f "ref=$new_sha" 2>&1)"; then
+        printf 'SKIPPED-DISPATCH: #%s %s %s -> %s (ci.yml dispatch failed on %s: %s)\n' \
+            "$num" "$dep" "$from" "$to" "$new_branch" \
+            "$(printf '%s' "$dispatch_err" | head -n 1)"
+        skipped=$((skipped + 1))
+        return 0
+    fi
+
+    rc=0
+    wait_checks "$new_sha" || rc=$?
+    if [ "$rc" -eq 2 ]; then
+        rerun_failed
+        sleep 30
+        rc=0
+        wait_checks "$new_sha" || rc=$?
+    fi
+
+    case "$rc" in
+    0)
+        # NO --admin on purpose: protection must be genuinely satisfied.
+        if merge_pr "$num"; then
+            printf 'AUTOMERGED: #%s %s %s -> %s\n' "$num" "$dep" "$from" "$to"
+            merged=$((merged + 1))
+            git fetch origin main >/dev/null 2>&1 || true
+        else
+            # Second rejection, any language: skip — dependabot will rebase.
+            printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (merge rejected after recovery: %s)\n' \
+                "$num" "$dep" "$from" "$to" "$(printf '%s' "$MERGE_ERR" | head -n 1)"
+            skipped=$((skipped + 1))
+        fi
+        ;;
+    2)
+        printf 'SKIPPED-RED-CI: #%s %s %s -> %s (recovered head still red after one rerun)\n' \
+            "$num" "$dep" "$from" "$to"
+        skipped=$((skipped + 1))
+        ;;
+    3)
+        if budget_left; then
+            printf 'SKIPPED-SLOW-CI: #%s %s %s -> %s (%s pending beyond PER_PR_WAIT_MIN=%s after recovery)\n' \
+                "$num" "$dep" "$from" "$to" "$REQUIRED_CHECK_NAME" "$PER_PR_WAIT_MIN"
+        else
+            printf 'LEFT-BUDGET: #%s %s %s -> %s (TIME_BUDGET_MIN=%s exhausted)\n' \
+                "$num" "$dep" "$from" "$to" "$TIME_BUDGET_MIN"
+        fi
+        skipped=$((skipped + 1))
+        ;;
+    4)
+        printf 'SKIPPED-MISSING: #%s %s %s -> %s (%s never appeared on the recovered head %s)\n' \
+            "$num" "$dep" "$from" "$to" "$REQUIRED_CHECK_NAME" "$new_sha"
+        skipped=$((skipped + 1))
+        ;;
+    esac
     return 0
 }
 
@@ -337,9 +515,13 @@ main() {
         shift
     done
 
-    for v in TIME_BUDGET_MIN PER_PR_WAIT_MIN; do
+    for v in TIME_BUDGET_MIN PER_PR_WAIT_MIN REQUIRED_GRACE_MIN; do
         [[ "${!v}" =~ ^[0-9]+$ ]] || die "$v must be a number of minutes (got '${!v}')"
     done
+    # Interpolated into a jq program below — keep it quote-free.
+    local name_re='^[A-Za-z0-9 ._/-]+$'
+    [[ "$REQUIRED_CHECK_NAME" =~ $name_re ]] ||
+        die "REQUIRED_CHECK_NAME must be a plain check name (got '$REQUIRED_CHECK_NAME')"
     BUDGET_DEADLINE=$(( $(date +%s) + TIME_BUDGET_MIN * 60 ))
 
     preflight

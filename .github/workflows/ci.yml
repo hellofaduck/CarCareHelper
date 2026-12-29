@@ -10,11 +10,18 @@ on:
   # run's github.sha predates the automerge job's merges); empty on push/PR
   # triggers → the event's own commit.
   workflow_call:
-    inputs:
+    inputs: &ci_ref_input
       ref:
         description: Commit to validate; empty = the triggering event's sha
         required: false
         type: string
+  # scripts/automerge-dependabot.sh dispatches this to put the required
+  # "pipeline" check on heads the GITHUB_TOKEN recursion guard orphaned (a
+  # token's update-branch push triggers no workflows; workflow_dispatch is
+  # the one event a token may still fire). Same optional ref pin as the
+  # workflow_call input above — one shared block by YAML alias.
+  workflow_dispatch:
+    inputs: *ci_ref_input
 
 # GitHub runners are amd64 — same Dockerfile, native there (Rosetta is only a
 # local fallback on Apple Silicon).
