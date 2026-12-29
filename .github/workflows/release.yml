@@ -272,9 +272,11 @@ jobs:
         # HEAD:main — a plain "main" refspec has no local branch to push.
         # NOTE: pushing a commit without check runs to a protected main needs
         # the repo's branch protection to allow the workflow's bot (see
-        # docs/PUBLISHING.md "Weekly automated dependency releases").
+        # docs/PUBLISHING.md "Weekly automated dependency releases"). --atomic:
+        # if the protection rejects the main refspec, the tag must NOT land
+        # either — an orphan tag with a release would strand the version.
         if: github.event_name != 'push' && steps.resolve_tag.outputs.release_tag != ''
-        run: git push origin HEAD:main "$RELEASE_TAG"
+        run: git push --atomic origin HEAD:main "$RELEASE_TAG"
 
       - name: Create GitHub Release
         if: steps.resolve_tag.outputs.release_tag != ''

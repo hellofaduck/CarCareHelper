@@ -254,14 +254,31 @@ feature, docs — and the scheduled run ends as a green no-op printing
 - The built APK is uploaded as a run artifact (`release-dist`) before the
   release/push steps, so a late failure never loses the build.
 
-### One-time repo setting + disabling
+### One-time owner action for the release push + disabling
 
-Pushing the release commit (which has no check runs of its own) to the
-protected main requires the branch protection to allow the workflow's bot —
-add `github-actions[bot]` to the bypass list ("Allow specified actors to
-bypass") alongside the `enforce_admins=false` owner exemption. To switch the
-automation off entirely: `gh workflow disable release` stops merging AND
-releasing (including the tag path — re-enable it for manual releases).
+The schedule path's ONLY push lands the bump commit on protected main. The
+repo uses classic branch protection with a required status check
+("pipeline"), and GitHub applies required checks to direct pushes: the owner
+(admin, `enforce_admins=false`) bypasses them — that is why manual
+`release.sh` pushes work — but `github-actions[bot]` does not, and classic
+protection has no per-actor bypass list. Its push is rejected at pre-receive;
+the workflow pushes with `--atomic`, so a rejection strands no tag and
+publishes nothing. To let the weekly automation publish, do ONE of:
+
+- **Recommended — ruleset:** Settings → Rules → New branch ruleset for `main`
+  with the same rules as today (required check "pipeline", branches up to
+  date, no force pushes) and `github-actions[bot]` in the bypass list
+  ("Allow specified actors to bypass"); or
+- **Alternative — owner token:** keep classic protection and store an
+  owner-identity fine-grained PAT (contents:write, this repo only) as the
+  Actions secret `RELEASE_PUSH_TOKEN`, used only by the push step. Not
+  recommended: a token in secrets outlives review of future workflow edits.
+
+Until then the weekly runs still MERGE the safe PRs; they end red at the
+push step ONLY when there is actually something to release — never partially
+published. To switch the automation off entirely: `gh workflow disable
+release` stops merging AND releasing (including the tag path — re-enable it
+for manual releases).
 
 The workflow's own pushes do NOT re-trigger it: GitHub refuses workflow
 events created by GITHUB_TOKEN (recursion guard) — do not "fix" that.
