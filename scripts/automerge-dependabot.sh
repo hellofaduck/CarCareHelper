@@ -15,9 +15,16 @@
 # check never even appeared (MISSING within REQUIRED_GRACE_MIN), ONE recovery
 # cycle runs: update-branch, dispatch ci.yml onto the pinned new head
 # (workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
-# for the check, merge again. Whatever still does not merge survives for the
-# next scheduled run; skips are normal outcomes, not failures (exit stays 0 —
-# only broken auth/gh/network exit 1).
+# for the check, merge again.
+#
+# Heads are resolved ONLY from the git ref (git ls-remote), never from the PR
+# API: headRefOid lags the branch for minutes after update-branch, and run
+# 52539654230 dispatched and waited on stale pre-update shas while the true
+# tips went green. The ref is synchronous truth — the same thing the merge
+# itself later evaluates — so dispatch, wait and merge always agree on one
+# sha. Whatever still does not merge survives for the next scheduled run;
+# skips are normal outcomes, not failures (exit stays 0 — only broken
+# auth/gh/network exit 1).
 #
 # Safety policy (classify_title): only titles exactly matching dependabot's
 # "build(deps): Bump X from A to B" participate; denylisted components,
@@ -46,8 +53,7 @@ REQUIRED_CHECK_NAME="${REQUIRED_CHECK_NAME:-pipeline}"
 REQUIRED_GRACE_MIN="${REQUIRED_GRACE_MIN:-4}"
 BUDGET_DEADLINE=0    # set after flag parsing
 FAILED_LINKS=""      # failed check details_urls of the sha currently judged
-PR_SHA=""
-PR_BRANCH=""
+PR_SHA=""            # true branch tip, resolved via git ls-remote
 MERGE_ERR=""
 
 # gh embeds gojq (`--jq`, also on `gh api`) — the local alpine gh image has no
@@ -284,17 +290,19 @@ wait_checks() {
     done
 }
 
-# Pin a PR's head BEFORE judging it: every verdict below refers to exactly
-# this tree, and a concurrent dependabot rebase must not change what we
-# tested. Sets PR_SHA and PR_BRANCH; non-zero when the head is unreadable.
-pr_head() {
-    local line
-    line="$(gh pr view "$1" --json headRefOid,headRefName \
-        --jq '"\(.headRefOid)\t\(.headRefName)"' 2>/dev/null || true)"
+# Resolve a branch's TRUE tip from the git ref, never from the PR API: the
+# PR object's headRefOid lags the branch for minutes after update-branch
+# moves it (live run 52539654230 dispatched CI onto the true tips while every
+# verdict judged the stale pre-update shas). `git ls-remote` reads the ref
+# synchronously — the same source the merge itself later evaluates — so the
+# pinned sha can never desync from what the merge sees. Sets PR_SHA; non-zero
+# when the ref is gone (branch deleted mid-run).
+head_sha_from_ref() {
+    local branch="$1" line
+    line="$(git ls-remote origin "refs/heads/$branch" 2>/dev/null | head -n 1 || true)"
     case "$line" in
-    *$'\t'*)
+    *$'\t'"refs/heads/"*)
         PR_SHA="${line%%$'\t'*}"
-        PR_BRANCH="${line#*$'\t'}"
         [ -n "$PR_SHA" ] && return 0
         ;;
     esac
@@ -348,7 +356,7 @@ rerun_failed() {
 # recovery cycle, never proactively. Any negative outcome skips; the next
 # scheduled run retries whatever survived.
 process_safe() {
-    local num="$1" dep="$2" from="$3" to="$4" rc=0
+    local num="$1" dep="$2" from="$3" to="$4" branch="$5" rc=0
 
     if ! budget_left; then
         printf 'LEFT-BUDGET: #%s %s %s -> %s (TIME_BUDGET_MIN=%s exhausted)\n' \
@@ -357,7 +365,7 @@ process_safe() {
         return 0
     fi
 
-    if ! pr_head "$num"; then
+    if ! head_sha_from_ref "$branch"; then
         printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (cannot read PR head — closed or branch deleted?)\n' \
             "$num" "$dep" "$from" "$to"
         skipped=$((skipped + 1))
@@ -385,7 +393,7 @@ process_safe() {
             return 0
         fi
         if is_base_policy_rejection "$MERGE_ERR"; then
-            recovery_cycle "$num" "$dep" "$from" "$to"
+            recovery_cycle "$num" "$dep" "$from" "$to" "$branch"
             return 0
         fi
         printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (merge rejected: %s)\n' \
@@ -414,7 +422,7 @@ process_safe() {
         # Orphan head: the required check never even started (update-branch'd
         # by an earlier run, or CI was never triggered). Same recovery as a
         # policy rejection — the dispatch is what gives the head its check.
-        recovery_cycle "$num" "$dep" "$from" "$to"
+        recovery_cycle "$num" "$dep" "$from" "$to" "$branch"
         ;;
     esac
     return 0
@@ -427,11 +435,14 @@ process_safe() {
 # push/pull_request events from token pushes, but workflow_dispatch is the
 # one event a token may still trigger. `--ref <branch>` resolves ci.yml ON
 # THAT BRANCH — dependabot branches always carry main's latest ci.yml because
-# protection forces up-to-date merges — and the `-f ref=<sha>` input pins the
-# checkout to the exact head, so a concurrent dependabot rebase cannot desync
-# what CI validates from what the check attaches to.
+# protection forces up-to-date merges — and the `-f ref=<tip>` input pins the
+# checkout to the exact tip, so a concurrent dependabot rebase cannot desync
+# what CI validates from what the check attaches to. The tip comes from the
+# ref again (ls-remote), NOT from the PR API — headRefOid lags update-branch
+# by minutes (live run 52539654230: dispatched CI attached to the true tips
+# while every verdict judged the stale pre-update shas).
 recovery_cycle() {
-    local num="$1" dep="$2" from="$3" to="$4" rc=0 dispatch_err
+    local num="$1" dep="$2" from="$3" to="$4" branch="$5" rc=0 dispatch_err
 
     # "No commits between" (= already current) is fine: the head stays as-is
     # and the dispatch below is precisely what gives it a required check. A
@@ -441,17 +452,17 @@ recovery_cycle() {
         echo "automerge: #$num branch not updated (already current, or conflict)" >&2
     fi
 
-    if ! pr_head "$num"; then
+    if ! head_sha_from_ref "$branch"; then
         printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (cannot re-read PR head after update-branch)\n' \
             "$num" "$dep" "$from" "$to"
         skipped=$((skipped + 1))
         return 0
     fi
-    local new_sha="$PR_SHA" new_branch="$PR_BRANCH"
+    local new_sha="$PR_SHA"
 
-    if ! dispatch_err="$(gh workflow run ci.yml --ref "$new_branch" -f "ref=$new_sha" 2>&1)"; then
+    if ! dispatch_err="$(gh workflow run ci.yml --ref "$branch" -f "ref=$new_sha" 2>&1)"; then
         printf 'SKIPPED-DISPATCH: #%s %s %s -> %s (ci.yml dispatch failed on %s: %s)\n' \
-            "$num" "$dep" "$from" "$to" "$new_branch" \
+            "$num" "$dep" "$from" "$to" "$branch" \
             "$(printf '%s' "$dispatch_err" | head -n 1)"
         skipped=$((skipped + 1))
         return 0
@@ -529,17 +540,22 @@ main() {
 
     # Dependabot-authored PRs only, oldest first: merges move main, and
     # working from the oldest head keeps the cascade order stable.
-    local pr_lines num title total=0 merged=0 skipped=0 line
+    # headRefName rides along because the head SHA itself must come from the
+    # git ref (see head_sha_from_ref) — the PR API's headRefOid is the one
+    # field we must not trust.
+    local pr_lines num title branch total=0 merged=0 skipped=0 line rest
     pr_lines="$(gh pr list --state open --limit 50 \
-        --json number,title,author \
-        --jq '.[] | select((.author.login // "") | test("dependabot")) | "\(.number)\t\(.title)"')" ||
+        --json number,title,author,headRefName \
+        --jq '.[] | select((.author.login // "") | test("dependabot")) | "\(.number)\t\(.title)\t\(.headRefName)"')" ||
         die "could not list open PRs"
     pr_lines="$(printf '%s' "$pr_lines" | sort -n)"
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         num="${line%%$'\t'*}"
-        title="${line#*$'\t'}"
+        rest="${line#*$'\t'}"
+        title="${rest%%$'\t'*}"
+        branch="${rest#*$'\t'}"
         total=$((total + 1))
         classify_title "$title"
         case "$CLASS_VERDICT" in
@@ -548,7 +564,7 @@ main() {
                 printf 'PLANNED: #%s %s %s -> %s\n' "$num" "$CLASS_DEP" "$CLASS_FROM" "$CLASS_TO"
                 merged=$((merged + 1))
             else
-                process_safe "$num" "$CLASS_DEP" "$CLASS_FROM" "$CLASS_TO"
+                process_safe "$num" "$CLASS_DEP" "$CLASS_FROM" "$CLASS_TO" "$branch"
             fi
             ;;
         DENYLIST)
