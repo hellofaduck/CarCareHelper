@@ -190,6 +190,82 @@ from an offline changelog cache the check persists in the update settings
 (SharedPreferences survive the APK update), so showing notes adds no network
 calls; a release body without displayable text simply stays silent.
 
+## Weekly automated dependency releases
+
+`release.yml` has three triggers sharing one job graph: a pushed `vX.Y.Z` tag
+(the manual path, unchanged), `schedule` — Friday 07:00 UTC (10:00 MSK) — and
+`workflow_dispatch` ("run the weekly logic now"). Dependabot opens its PRs on
+Thursdays 10:00 MSK (pinned in `.github/dependabot.yml`), so every update has
+a full day of CI head start before the sweep.
+
+Friday's run: `scripts/automerge-dependabot.sh` merges the SAFE dependabot
+PRs one-by-one — branch protection needs an up-to-date, green head per merge,
+and every merge moves main, hence the cascade with CI waits in between —
+then `scripts/release.sh gate` decides whether the accumulated commits
+deserve a release. If yes, the pipeline runs the full check on the post-merge
+tip and `scripts/release.sh auto-bump` publishes a patch release
+(vX.Y.Z → vX.Y.(Z+1)) through exactly the same commit + annotated tag +
+push dance as the manual path. Tag-triggered runs never merge PRs and never
+bump versions — manual releases work exactly as before.
+
+### What counts as safe
+
+safe = title parses as `build(deps): Bump X from A to B` AND X is not
+denylisted AND both versions are plain (no beta/rc suffixes) AND the major
+did not change. Anything else skips, by design — majors and denylisted
+components are human decisions:
+
+| Denylisted | Why it stays manual |
+|---|---|
+| `kotlin`, `org.jetbrains.kotlin*` | Kotlin majors need the host-only Kotlin/Native check (`scripts/ios-check.sh`) CI cannot run |
+| `org.jetbrains.kotlinx:kotlinx-datetime` | 0.x line — minors can break API |
+| `agp`, `com.android*` | AGP moves compileSdk/toolchain |
+| `ksp`, `com.google.devtools.ksp*` | 2.3.13 regression precedent |
+| `*compose-bom*` | gates compileSdk minors (PR #16) |
+| `*material3*` | anchor-API churn precedent |
+| `room`, `androidx.room*` | schema/KSP-coupled, migrations need review |
+| `detekt`, `io.gitlab.arturbosch.detekt*`, `*compose.rules*` | lint toolchain, jvm-target/JDK cap policy |
+| `cyclonedx`, `org.cyclonedx*` | release-pipeline component |
+| `eclipse-temurin*`, `alpine` | builder JDK-LTS policy |
+| `*robolectric*` | ≥4.18 ships linux-arm64 natives, needs the local arm64 builder check |
+
+Denylisted PRs deliberately linger open for manual review — that is why the
+dependabot `open-pull-requests-limit` is 10: they must not crowd safe updates
+out of the default limit of 5.
+
+### The NO-RELEASE gate
+
+Auto-releases ship only when EVERY commit since the last tag is a dependency
+bump (`build(deps): Bump …` / `chore(deps) …`). Anything else — a fix, a
+feature, docs — and the scheduled run ends as a green no-op printing
+`NO-RELEASE`; shipping it needs a deliberate `scripts/release.sh bump`.
+
+### Failure modes (nothing is lost — next week retries)
+
+- Red CI on a safe PR: failed jobs are rerun ONCE (Maven Central 429s are the
+  known flake family); still red → the PR is skipped.
+- CI pending beyond `PER_PR_WAIT_MIN` (45 min): the PR is skipped as slow CI.
+- Time budget (`TIME_BUDGET_MIN`, 240 min) exhausted: leftovers are reported
+  (`LEFT-BUDGET`) and retried next Friday.
+- Merge rejected (e.g. a conflict after an earlier cascade merge moved
+  main): skipped; dependabot rebases the branch on its own.
+- If main moves during the long check job, the release job's guard ends the
+  run cleanly before anything is published.
+- The built APK is uploaded as a run artifact (`release-dist`) before the
+  release/push steps, so a late failure never loses the build.
+
+### One-time repo setting + disabling
+
+Pushing the release commit (which has no check runs of its own) to the
+protected main requires the branch protection to allow the workflow's bot —
+add `github-actions[bot]` to the bypass list ("Allow specified actors to
+bypass") alongside the `enforce_admins=false` owner exemption. To switch the
+automation off entirely: `gh workflow disable release` stops merging AND
+releasing (including the tag path — re-enable it for manual releases).
+
+The workflow's own pushes do NOT re-trigger it: GitHub refuses workflow
+events created by GITHUB_TOKEN (recursion guard) — do not "fix" that.
+
 ## Lessons from publishing v0.1.0 (2026-12-11)
 
 **CI traps of the first run — all fixed on main, remember them for any new
