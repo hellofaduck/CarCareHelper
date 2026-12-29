@@ -7,6 +7,14 @@
 #                     INSIDE Docker via keytool; never committed — .gitignore).
 #   bump <X.Y.Z>      Bump versionName/versionCode, regenerate Version.xcconfig,
 #                     commit "chore(release): vX.Y.Z" and tag vX.Y.Z (annotated).
+#   gate              Read-only routing for the weekly automation: verdict
+#                     RELEASE_CANDIDATE iff EVERY commit since the latest tag
+#                     is a dependency bump. Always exit 0 — a routing
+#                     decision, not an error (release.yml schedule/dispatch).
+#   auto-bump         Gate first (NO-RELEASE → print it, touch nothing), then
+#                     bump to the next patch of the latest tag via the same
+#                     machinery as bump. Prints RELEASE_TAG=vX.Y.Z as the
+#                     LAST line (the release workflow parses exactly that).
 #   verify-tag        CI gate: exit 0 iff latest v* tag == app versionName.
 #
 # Flags for bump: --no-tag (skip tag creation), --no-commit (skip commit AND tag;
@@ -21,7 +29,7 @@ KEY_ALIAS="carcarehelper"
 RELEASE_IMAGE_NOTE="keytool runs inside the builder container (compose service: shell)"
 
 usage() {
-    echo "usage: release.sh init | bump <X.Y.Z> [--no-tag] [--no-commit] | verify-tag" >&2
+    echo "usage: release.sh init | bump <X.Y.Z> [--no-tag] [--no-commit] | gate | auto-bump | verify-tag" >&2
     exit 2
 }
 
@@ -106,31 +114,23 @@ EOF
     echo "======================================================================="
 }
 
-cmd_bump() {
-    local version="$1" code do_tag do_commit
-    do_tag=true
-    do_commit=true
-    shift
-    while [ $# -gt 0 ]; do
-        case "$1" in
-            --no-tag) do_tag=false ;;
-            --no-commit)
-                do_commit=false
-                do_tag=false # a tag must point at the bump commit; dry-run skips both
-                ;;
-            *) usage ;;
-        esac
-        shift
-    done
+# ONE implementation of the bump mechanics — awk gradle edit, xcconfig regen,
+# release commit, annotated tag — shared by the manual `bump` and the
+# automated `auto-bump` so the two paths cannot drift apart (the updater's
+# contracts parse exactly what this produces).
+perform_bump() {
+    local version="$1" do_tag="$2" do_commit="$3"
+    local major minor patch code current
 
     if ! [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
         die "not a plain semver X.Y.Z: '$version' (docs/PUBLISHING.md Versioning)"
     fi
-    local major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+    major=${BASH_REMATCH[1]}
+    minor=${BASH_REMATCH[2]}
+    patch=${BASH_REMATCH[3]}
     code=$((major * 10000 + minor * 100 + patch))
     ((code <= 2100000000)) || die "versionCode overflow: $code"
 
-    local current
     current="$(app_version)"
     [ -n "$current" ] || die "could not read versionName from app/build.gradle.kts"
 
@@ -157,7 +157,6 @@ or use --no-commit for a dry run)"
                 && die "tag v$version already exists"
             git tag -a "v$version" -m "CarCareHelper v$version"
             echo "release: committed and tagged v$version (versionCode $code)"
-            echo "release: push with: git push && git push origin v$version"
         else
             echo "release: committed (no tag, --no-tag)"
         fi
@@ -165,6 +164,84 @@ or use --no-commit for a dry run)"
         echo "release: DRY RUN (no commit, no tag) — version set to $version (versionCode $code)"
         echo "release: revert with: git checkout -- app/build.gradle.kts ios/Version.xcconfig"
     fi
+}
+
+cmd_bump() {
+    local version="$1" do_tag do_commit
+    do_tag=true
+    do_commit=true
+    shift
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --no-tag) do_tag=false ;;
+            --no-commit)
+                do_commit=false
+                do_tag=false # a tag must point at the bump commit; dry-run skips both
+                ;;
+            *) usage ;;
+        esac
+        shift
+    done
+
+    perform_bump "$version" "$do_tag" "$do_commit"
+    # The push hint is manual-path only — auto-bump is pushed by the workflow.
+    if $do_commit && $do_tag; then
+        echo "release: push with: git push && git push origin v$version"
+    fi
+}
+
+# Routing gate for the weekly automation (release.yml schedule/dispatch):
+# ship a release automatically ONLY when every commit since the latest tag is
+# a dependency bump — anything else (a fix, a feature, docs) needs a
+# deliberate `scripts/release.sh bump`. Read-only and never fatal: a routing
+# decision, not an error. On success sets GATE_LINE (verdict) and
+# GATE_LATEST (baseline tag); on NO-RELEASE only GATE_LINE.
+gate_state() {
+    GATE_LINE=""
+    GATE_LATEST=""
+    local latest range
+    latest="$(git describe --tags --abbrev=0 --match 'v*.*.*' 2>/dev/null)" ||
+        die "no v*.*.* tag reachable from HEAD — the release gate needs a baseline tag"
+    range="$(git log --oneline "$latest..HEAD")"
+    if [ -z "$range" ]; then
+        GATE_LINE="NO-RELEASE: no commits since $latest"
+        return 1
+    fi
+    if printf '%s\n' "$range" | grep -Evq '^build\(deps\): [Bb]ump |^chore\(deps\): '; then
+        GATE_LINE="NO-RELEASE: unreleased non-dependency commits present (run scripts/release.sh bump manually)"
+        return 1
+    fi
+    GATE_LINE="RELEASE_CANDIDATE: $(printf '%s\n' "$range" | wc -l | tr -d ' ') dependency commits since $latest"
+    GATE_LATEST="$latest"
+    return 0
+}
+
+cmd_gate() {
+    [ $# -eq 0 ] || usage
+    local rc=0
+    gate_state || rc=$?
+    echo "$GATE_LINE"
+    # exit 0 in ALL cases — callers treat this as routing, not as failure.
+    return 0
+}
+
+cmd_auto_bump() {
+    [ $# -eq 0 ] || usage
+    local rc=0 latest next
+    gate_state || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "$GATE_LINE"
+        return 0 # NO-RELEASE: touch nothing — the workflow logs this and skips
+    fi
+    # Auto-releases are patch-only: X.Y.(Z+1) on top of the gate baseline.
+    latest="$GATE_LATEST"
+    [[ "${latest#v}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] ||
+        die "latest tag $latest is not plain X.Y.Z — auto-bump routes patch releases only"
+    next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+    echo "release: auto-bump candidate — $next from $latest"
+    perform_bump "$next" true true
+    # Must stay the LAST line — the release workflow parses exactly this.
+    echo "RELEASE_TAG=v$next"
 }
 
 cmd_verify_tag() {
@@ -184,6 +261,8 @@ cmd_verify_tag() {
 case "${1:-}" in
     init) shift; cmd_init "$@" ;;
     bump) shift; [ $# -ge 1 ] || usage; cmd_bump "$@" ;;
+    gate) shift; cmd_gate "$@" ;;
+    auto-bump) shift; cmd_auto_bump "$@" ;;
     verify-tag) shift; cmd_verify_tag "$@" ;;
     *) usage ;;
 esac
