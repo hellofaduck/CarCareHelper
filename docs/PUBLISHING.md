@@ -242,13 +242,33 @@ feature, docs — and the scheduled run ends as a green no-op printing
 
 ### Failure modes (nothing is lost — next week retries)
 
+- Readiness is judged by the REQUIRED check (`REQUIRED_CHECK_NAME`, default
+  `pipeline` — the ci.yml job name, which is exactly the check-run name
+  GitHub attaches) on the PINNED head sha, never by "all checks pass": a live
+  run (52536322599) saw an unrelated repo-level check sitting green next to a
+  missing required one.
+- The lesson that cost that live run and shaped the merge flow: update-branch
+  from inside a workflow pushes with GITHUB_TOKEN, and token pushes trigger
+  NO workflows — the new head never gets the required check (a
+  "recursion-guard orphan") and protection correctly rejects the merge, while
+  fresh dependabot heads DO carry real CI (dependabot's own pushes are not
+  token-bound). Hence merge-first — a green head merges as-is, no
+  update-branch, no extra CI — and only on a base-policy rejection (or a
+  MISSING check: the required check never appeared within `REQUIRED_GRACE_MIN`,
+  default 4 min) ONE recovery cycle: update-branch, dispatch ci.yml onto the
+  pinned new head (`gh workflow run ci.yml --ref <branch> -f ref=<sha>` —
+  workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
+  for the check, merge again.
+- Dispatch failure (`SKIPPED-DISPATCH`): e.g. a stale branch whose ci.yml
+  predates the `workflow_dispatch` trigger — dependabot rebases the branch
+  and next Friday it works.
 - Red CI on a safe PR: failed jobs are rerun ONCE (Maven Central 429s are the
   known flake family); still red → the PR is skipped.
 - CI pending beyond `PER_PR_WAIT_MIN` (45 min): the PR is skipped as slow CI.
 - Time budget (`TIME_BUDGET_MIN`, 240 min) exhausted: leftovers are reported
   (`LEFT-BUDGET`) and retried next Friday.
-- Merge rejected (e.g. a conflict after an earlier cascade merge moved
-  main): skipped; dependabot rebases the branch on its own.
+- Merge rejected twice, or for non-policy reasons: skipped; dependabot
+  rebases the branch on its own.
 - If main moves during the long check job, the release job's guard ends the
   run cleanly before anything is published.
 - The built APK is uploaded as a run artifact (`release-dist`) before the
