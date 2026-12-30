@@ -13,6 +13,7 @@ import com.carcarehelper.app.data.db.entity.PartEntity
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceStatus
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
+import com.carcarehelper.app.data.db.entity.TodoItemEntity
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 import com.carcarehelper.app.data.repository.AttachmentParams
 import com.carcarehelper.app.data.repository.AttachmentRepository
@@ -24,6 +25,8 @@ import com.carcarehelper.app.data.repository.PlannedMaintenanceParams
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetParams
 import com.carcarehelper.app.data.repository.ServicePresetRepository
+import com.carcarehelper.app.data.repository.TodoItemParams
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.notifications.CalendarEventCleanup
 import com.carcarehelper.app.notifications.NoReminderDecisions
@@ -53,6 +56,7 @@ data class PlanDependencies(
     val odometerRepository: OdometerRepository,
     val insuranceRepository: InsuranceRepository,
     val plannedMaintenanceRepository: PlannedMaintenanceRepository,
+    val todoItemRepository: TodoItemRepository,
     val servicePresetRepository: ServicePresetRepository,
     val attachmentRepository: AttachmentRepository,
     val attachmentSaver: AttachmentSaver,
@@ -79,6 +83,16 @@ data class PlanFormInput(
     val dueEpochDay: Long? = null,
     val dueKm: Int? = null,
     val notes: String? = null,
+)
+
+/** A personal to-do as entered in [TodoFormDialog]; [id] == 0 creates a new row. */
+data class TodoFormInput(
+    val id: Long = 0L,
+    val title: String,
+    val note: String? = null,
+    val dueAtEpochDay: Long? = null,
+    /** The reminder lead in minutes; null = no advance reminder. */
+    val remindBeforeMinutes: Int? = null,
 )
 
 /** A service preset as entered in [PresetFormDialog]; [id] == 0 creates a new row. */
@@ -128,10 +142,17 @@ data class PlanUiState(
      * it can still be deleted). Repository (id) order, like [plannedItems].
      */
     val cancelledItems: List<PlannedMaintenanceEntity> = emptyList(),
+    /** The car's personal to-dos still on the checklist (issue #39). */
+    val activeTodos: List<TodoItemEntity> = emptyList(),
+    /** The completed to-dos — the collapsed archive section's rows. */
+    val archivedTodos: List<TodoItemEntity> = emptyList(),
     val presets: List<ServicePresetEntity> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
+// TooManyFunctions is suppressed: one public method per form/flow of the tab
+// (plans, presets, insurances, to-dos) — merging them would blur the shapes.
+@Suppress("TooManyFunctions")
 class PlanViewModel(
     private val dependencies: PlanDependencies,
 ) : ViewModel() {
@@ -176,27 +197,36 @@ class PlanViewModel(
                 if (vehicle == null) {
                     flowOf(PlanUiState(initialLoading = false, presets = presets))
                 } else {
-                    // The cancelled plans join the per-car streams through a
-                    // nested combine (same style as the outer vehicle+presets
-                    // one) — the inner combine is already at the five-flow
-                    // overload, so it hands its values over as a pair.
+                    // The cancelled plans and the personal to-dos join the
+                    // per-car streams through nested combines (same pairing
+                    // style as the outer vehicle+presets one): the two
+                    // five-flow combines below are already at the overload's
+                    // limit, so each hands its values over as a pair.
                     combine(
                         dependencies.plannedMaintenanceRepository.observeCancelledForVehicle(vehicle.id),
                         combine(
-                            dependencies.partRepository.observeActiveForVehicle(vehicle.id),
-                            dependencies.insuranceRepository.observeForVehicle(vehicle.id),
-                            dependencies.plannedMaintenanceRepository.observeOpenForVehicle(vehicle.id),
-                            dependencies.odometerRepository.observeAllForVehicle(vehicle.id),
-                            reminderControls.decisions,
-                        ) { parts, insurances, plannedItems, odometerEntries, decisions ->
-                            PlanSnapshot(
-                                vehicle = vehicle,
-                                parts = parts,
-                                insurances = insurances,
-                                plannedItems = plannedItems,
-                                presets = presets,
-                                odometerEntries = odometerEntries,
-                            ) to decisions
+                            combine(
+                                dependencies.todoItemRepository.observeActiveForVehicle(vehicle.id),
+                                dependencies.todoItemRepository.observeArchivedForVehicle(vehicle.id),
+                            ) { activeTodos, archivedTodos -> activeTodos to archivedTodos },
+                            combine(
+                                dependencies.partRepository.observeActiveForVehicle(vehicle.id),
+                                dependencies.insuranceRepository.observeForVehicle(vehicle.id),
+                                dependencies.plannedMaintenanceRepository.observeOpenForVehicle(vehicle.id),
+                                dependencies.odometerRepository.observeAllForVehicle(vehicle.id),
+                                reminderControls.decisions,
+                            ) { parts, insurances, plannedItems, odometerEntries, decisions ->
+                                PlanSnapshot(
+                                    vehicle = vehicle,
+                                    parts = parts,
+                                    insurances = insurances,
+                                    plannedItems = plannedItems,
+                                    presets = presets,
+                                    odometerEntries = odometerEntries,
+                                ) to decisions
+                            },
+                        ) { (activeTodos, archivedTodos), (snapshot, decisions) ->
+                            snapshot.copy(activeTodos = activeTodos, archivedTodos = archivedTodos) to decisions
                         },
                     ) { cancelledItems, (snapshot, decisions) ->
                         buildPlanUiState(
@@ -286,6 +316,61 @@ class PlanViewModel(
             dependencies.calendarEventCleanup.deleteEvents("plan:$id:")
             dependencies.plannedMaintenanceRepository.deleteById(id)
         }
+    }
+
+    /**
+     * Creates a personal to-do, or updates the row [TodoFormInput.id] names —
+     * archive state untouched. A new row is stamped with today as its
+     * creation day; an edit preserves the original stamp (the row is looked
+     * up in the active and archived lists the state already holds).
+     */
+    fun saveTodo(input: TodoFormInput) {
+        val state = uiState.value
+        val vehicleId = state.vehicle?.id ?: return
+        val createdAtEpochDay =
+            if (input.id == 0L) {
+                LocalDate.now().toEpochDay()
+            } else {
+                (state.activeTodos + state.archivedTodos)
+                    .firstOrNull { todo -> todo.id == input.id }
+                    ?.createdAtEpochDay
+                    ?: LocalDate.now().toEpochDay()
+            }
+        viewModelScope.launch {
+            dependencies.todoItemRepository.save(
+                TodoItemParams(
+                    id = input.id,
+                    vehicleId = vehicleId,
+                    title = input.title,
+                    note = input.note,
+                    dueAtEpochDay = input.dueAtEpochDay,
+                    remindBeforeMinutes = input.remindBeforeMinutes,
+                    createdAtEpochDay = createdAtEpochDay,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Ticking the checkbox archives the to-do with today as its completion
+     * day; unticking (the archive row's checkbox) puts it back on the active
+     * list.
+     */
+    fun setTodoCompleted(
+        id: Long,
+        done: Boolean,
+    ) {
+        viewModelScope.launch {
+            dependencies.todoItemRepository.setCompletedAt(
+                id,
+                if (done) LocalDate.now().toEpochDay() else null,
+            )
+        }
+    }
+
+    /** Removes a to-do row outright; its reminder follows — the row leaves the active flow. */
+    fun deleteTodo(id: Long) {
+        viewModelScope.launch { dependencies.todoItemRepository.deleteById(id) }
     }
 
     fun savePreset(input: PresetFormInput) {

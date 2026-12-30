@@ -43,13 +43,21 @@ object ReminderNotifier {
             return false
         }
         val id = reminderNotificationId(reminder)
+        val title = ReminderTexts.title(context, reminder)
+        val text = ReminderTexts.text(context, reminder)
+        val builder = baseBuilder(context, title, text)
+        // A to-do is not a meeting: its notification carries no «В календарь»
+        // action (issue #31) — the hide action stays for every reminder.
+        if (!reminder.subjectKey.startsWith(TODO_SUBJECT_PREFIX)) {
+            builder.addAction(
+                0,
+                context.getString(R.string.action_add_to_calendar),
+                calendarActionPendingIntent(context, id, reminder),
+            )
+        }
         val notification =
-            baseBuilder(context, ReminderTexts.title(context, reminder), ReminderTexts.text(context, reminder))
+            builder
                 .addAction(
-                    0,
-                    context.getString(R.string.action_add_to_calendar),
-                    calendarActionPendingIntent(context, id, reminder),
-                ).addAction(
                     0,
                     context.getString(R.string.action_hide),
                     actionPendingIntent(context, ReminderActionReceiver.ACTION_HIDE_REMINDER, id, reminder),
@@ -218,4 +226,7 @@ object ReminderNotifier {
     private const val SNOOZE_ONE_DAY = 1
     private const val SNOOZE_ONE_WEEK = 7
     private const val SNOOZE_ONE_MONTH = 30
+
+    /** Personal to-do reminders (see [ReminderTexts] for the wording). */
+    private const val TODO_SUBJECT_PREFIX = "todo:"
 }

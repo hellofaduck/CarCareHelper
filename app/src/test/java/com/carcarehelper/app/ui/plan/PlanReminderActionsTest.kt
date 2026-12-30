@@ -27,6 +27,7 @@ import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceParams
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.notifications.SharedPrefsReminderDecisionStore
@@ -270,6 +271,7 @@ class PlanReminderActionsTest {
                             odometerRepository = odometerRepository,
                             insuranceRepository = insuranceRepository,
                             plannedMaintenanceRepository = plannedMaintenanceRepository,
+                            todoItemRepository = TodoItemRepository(database.todoItemDao),
                             servicePresetRepository = ServicePresetRepository(database.servicePresetDao()),
                             attachmentRepository = AttachmentRepository(database.attachmentDao()),
                             attachmentSaver = AttachmentSaver { _, _, _ -> null },

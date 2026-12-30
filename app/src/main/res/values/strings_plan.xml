@@ -23,6 +23,23 @@
     <string name="plan_edit_cd">Edit plan</string>
     <string name="plan_form_edit_title">Edit plan</string>
 
+    <!-- Plan tab: personal to-dos -->
+    <string name="plan_section_todos">Tasks</string>
+    <string name="plan_add_todo">Add</string>
+    <string name="todo_form_title_new">New task</string>
+    <string name="todo_form_title_edit">Task</string>
+    <string name="todo_field_title">Title</string>
+    <string name="todo_field_note">Note</string>
+    <string name="todo_field_due_date">Due date</string>
+    <string name="todo_field_remind_before">Remind in advance</string>
+    <string name="todo_remind_off">No reminder</string>
+    <string name="todo_remind_12h">12 hours before</string>
+    <string name="todo_remind_1d">1 day before</string>
+    <string name="todo_remind_2d">2 days before</string>
+    <string name="todo_remind_3d">3 days before</string>
+    <string name="todo_remind_7d">1 week before</string>
+    <string name="todo_archive_title">Task archive</string>
+
     <!-- Plan tab: maintenance plans section -->
     <string name="plan_section_plans">Maintenance plans</string>
     <string name="plan_add_plan">+ Plan</string>

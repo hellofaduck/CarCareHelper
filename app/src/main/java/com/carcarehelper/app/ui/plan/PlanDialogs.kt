@@ -12,6 +12,7 @@ import com.carcarehelper.app.data.db.entity.AttachmentEntity
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
 import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
+import com.carcarehelper.app.data.db.entity.TodoItemEntity
 import com.carcarehelper.app.ui.parts.DeleteConfirmDialog
 import com.carcarehelper.app.ui.parts.PartFormDialog
 import com.carcarehelper.app.ui.parts.PartFormMode
@@ -20,11 +21,11 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Every dialog the Plan tab can show: the plan form (creating or editing,
- * with the preset form taking its place), the part editor and the snooze
- * calendar a reminder opens, the policy editor, the delete confirm, the
- * plan-finished replan-or-remove ask and the notification-permission
- * rationale. At most one of them is visible — the [dialogs] targets decide
- * which.
+ * with the preset form taking its place), the to-do form, the part editor and
+ * the snooze calendar a reminder opens, the policy editor, the delete
+ * confirm, the plan-finished replan-or-remove ask and the
+ * notification-permission rationale. At most one of them is visible — the
+ * [dialogs] targets decide which.
  */
 @Composable
 internal fun PlanTabDialogs(
@@ -59,6 +60,19 @@ internal fun PlanTabDialogs(
                     onRequestNewPreset = { dialogs.presetFormTarget = 0L },
                     onRequestEditPreset = { preset -> dialogs.presetFormTarget = preset.id },
                 ),
+        )
+    }
+    // The to-do form is independent of the plan/preset pair: a task editor on
+    // its own target (0 = creating, >0 = editing the row).
+    if (dialogs.todoFormTarget != null) {
+        TodoEditorDialog(
+            target = dialogs.todoFormTarget,
+            todos = state.activeTodos + state.archivedTodos,
+            onDismiss = { dialogs.todoFormTarget = null },
+            onSave = { input ->
+                dialogs.todoFormTarget = null
+                viewModel.saveTodo(input)
+            },
         )
     }
     val editedPart = state.parts.firstOrNull { it.id == dialogs.editingPartId && dialogs.editingPartId != 0L }
@@ -145,6 +159,24 @@ private fun PlanEditorDialog(
         callbacks = callbacks,
         // A row that vanished meanwhile opens nothing; the target resets with the dismiss.
         editing = plannedItems.firstOrNull { item -> item.id == target },
+    )
+}
+
+/** Bridge between the tab screen and [TodoFormDialog] for the open editor. */
+@Composable
+private fun TodoEditorDialog(
+    target: Long?,
+    todos: List<TodoItemEntity>,
+    onDismiss: () -> Unit,
+    onSave: (TodoFormInput) -> Unit,
+) {
+    if (target == null) return
+    TodoFormDialog(
+        onDismiss = onDismiss,
+        onSave = onSave,
+        // A row that vanished meanwhile opens nothing; the target resets with
+        // the dismiss (0 targets no row, so it opens the new-task form).
+        editing = todos.firstOrNull { todo -> todo.id == target },
     )
 }
 
@@ -243,6 +275,20 @@ internal fun planActions(
         override fun onDeletePlan(id: Long) {
             dialogs.deletingPlanId = id
         }
+
+        override fun onAddTodo() {
+            dialogs.todoFormTarget = 0L
+        }
+
+        override fun onEditTodo(id: Long) {
+            dialogs.todoFormTarget = id
+        }
+
+        override fun onCompleteTodo(id: Long) = planViewModel.setTodoCompleted(id, done = true)
+
+        override fun onUnarchiveTodo(id: Long) = planViewModel.setTodoCompleted(id, done = false)
+
+        override fun onDeleteTodo(id: Long) = planViewModel.deleteTodo(id)
 
         override fun onAddInsurance() {
             dialogs.editingInsuranceId = 0L

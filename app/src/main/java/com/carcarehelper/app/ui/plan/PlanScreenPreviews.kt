@@ -20,6 +20,8 @@ private val NO_OP_ACTIONS =
     object : PlanActions {
         override fun onAddPlan() = Unit
 
+        override fun onAddTodo() = Unit
+
         override fun onMarkPlanDone(ignored: Long) = Unit
 
         override fun onCancelPlan(ignored: Long) = Unit

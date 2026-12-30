@@ -20,6 +20,9 @@ internal class PlanDialogState {
     /** Null = plan form closed, 0 = creating a new plan, >0 = editing that row. */
     var planFormTarget by mutableStateOf<Long?>(null)
 
+    /** Null = to-do form closed, 0 = creating a new task, >0 = editing that row. */
+    var todoFormTarget by mutableStateOf<Long?>(null)
+
     /** Null = preset form closed, 0 = creating a new preset, >0 = editing it. */
     var presetFormTarget by mutableStateOf<Long?>(null)
 
@@ -42,6 +45,7 @@ internal class PlanDialogState {
                     listOf(
                         it.editingInsuranceId ?: NO_DIALOG,
                         it.planFormTarget ?: NO_DIALOG,
+                        it.todoFormTarget ?: NO_DIALOG,
                         it.presetFormTarget ?: NO_DIALOG,
                         it.editingPartId,
                         it.snoozingReminderKey.orEmpty(),
@@ -53,11 +57,12 @@ internal class PlanDialogState {
                     PlanDialogState().apply {
                         editingInsuranceId = restoreId(saved[0] as Long)
                         planFormTarget = restoreId(saved[1] as Long)
-                        presetFormTarget = restoreId(saved[2] as Long)
-                        editingPartId = saved[3] as Long
-                        snoozingReminderKey = (saved[4] as String).ifEmpty { null }
-                        deletingPlanId = saved[5] as Long
-                        finishingPlanId = saved[6] as Long
+                        todoFormTarget = restoreId(saved[2] as Long)
+                        presetFormTarget = restoreId(saved[3] as Long)
+                        editingPartId = saved[4] as Long
+                        snoozingReminderKey = (saved[5] as String).ifEmpty { null }
+                        deletingPlanId = saved[6] as Long
+                        finishingPlanId = saved[7] as Long
                     }
                 },
             )

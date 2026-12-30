@@ -3,10 +3,12 @@ package com.carcarehelper.app.ui.plan
 import android.Manifest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +32,8 @@ import com.carcarehelper.app.data.repository.PlannedMaintenanceParams
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetParams
 import com.carcarehelper.app.data.repository.ServicePresetRepository
+import com.carcarehelper.app.data.repository.TodoItemParams
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
@@ -82,6 +86,7 @@ class PlanScreenTest {
     private lateinit var plannedMaintenanceRepository: PlannedMaintenanceRepository
     private lateinit var servicePresetRepository: ServicePresetRepository
     private lateinit var attachmentRepository: AttachmentRepository
+    private lateinit var todoItemRepository: TodoItemRepository
 
     private val fakeAttachmentSaver = AttachmentSaver { _, _, _ -> null }
 
@@ -105,6 +110,7 @@ class PlanScreenTest {
         plannedMaintenanceRepository = PlannedMaintenanceRepository(database.plannedMaintenanceDao())
         servicePresetRepository = ServicePresetRepository(database.servicePresetDao())
         attachmentRepository = AttachmentRepository(database.attachmentDao())
+        todoItemRepository = TodoItemRepository(database.todoItemDao)
     }
 
     @Test
@@ -209,6 +215,11 @@ class PlanScreenTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodesWithText("ТО-5").fetchSemanticsNodes().isNotEmpty()
         }
+        // The to-do section (issue #39) pushed the plan card near the fold of
+        // the small test screen: the button row may sit below it, and a click
+        // injects at coordinates — bring the row on screen first. «To
+        // calendar» is the row's lowest text (the card has a due date).
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("To calendar"))
         // The card's title composes before its action buttons are semantically
         // available (CI flake: AssertionError at :208 — "Done" not found right
         // after the title wait passed), so wait for the button itself.
@@ -497,6 +508,64 @@ class PlanScreenTest {
         }
     }
 
+    @Test
+    fun todoSection_showsRowsWithTitleAndCheckbox_only() {
+        runTest { seedVehicleWithTodo(note = "Присмотреть к ноябрю") }
+        setPlanContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Купить масло").fetchSemanticsNodes().isNotEmpty()
+        }
+        // The row: title + checkbox, nothing else — the note never shows in
+        // the list, only inside the form.
+        composeRule.onNodeWithText("Купить масло").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Присмотреть к ноябрю").fetchSemanticsNodes().isEmpty()
+        composeRule.onNode(isToggleable()).assertIsDisplayed().assertIsOff()
+    }
+
+    @Test
+    fun todoRow_checkingTheCheckbox_archivesTheRow_behindTheCollapsedArchive() {
+        runTest { seedVehicleWithTodo() }
+        setPlanContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Купить масло").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(isToggleable()).performClick()
+
+        // Ticking completes the task: it leaves the active list, and the
+        // archive section appears — collapsed, so the row stays hidden.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Купить масло").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Task archive"))
+        composeRule.onNodeWithText("Task archive").assertIsDisplayed()
+        composeRule.onNodeWithText("Купить масло").assertDoesNotExist()
+
+        // Expanding shows the archived row again.
+        composeRule.onNodeWithText("Task archive").performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Купить масло").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Купить масло").assertIsDisplayed()
+    }
+
+    @Test
+    fun todoRow_tappingTheTitle_opensTheFormPrefilled() {
+        runTest { seedVehicleWithTodo(note = "Присмотреть к ноябрю") }
+        setPlanContent()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText("Купить масло").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Купить масло").performClick()
+
+        // The form doubles as the note view: both fields come prefilled.
+        dialogText("Task").assertIsDisplayed()
+        dialogText("Купить масло").assertIsDisplayed()
+        dialogText("Присмотреть к ноябрю").assertIsDisplayed()
+    }
+
     private fun setPlanContent() {
         composeRule.setContent {
             CarCareHelperTheme {
@@ -509,6 +578,7 @@ class PlanScreenTest {
                             odometerRepository = odometerRepository,
                             insuranceRepository = insuranceRepository,
                             plannedMaintenanceRepository = plannedMaintenanceRepository,
+                            todoItemRepository = todoItemRepository,
                             servicePresetRepository = servicePresetRepository,
                             attachmentRepository = attachmentRepository,
                             attachmentSaver = fakeAttachmentSaver,
@@ -529,6 +599,21 @@ class PlanScreenTest {
                 ),
             )
         return vehicleId
+    }
+
+    private suspend fun seedVehicleWithTodo(
+        title: String = "Купить масло",
+        note: String? = null,
+    ) {
+        val vehicleId = seedVehicle()
+        todoItemRepository.save(
+            TodoItemParams(
+                vehicleId = vehicleId,
+                title = title,
+                note = note,
+                createdAtEpochDay = LocalDate.now().toEpochDay(),
+            ),
+        )
     }
 
     private suspend fun seedVehicleWithWornPartAndExpiringInsurance() {

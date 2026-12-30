@@ -25,6 +25,19 @@ object ReminderTexts {
         reminder: Reminder,
     ): String =
         when {
+            // A personal to-do: the body carries its due day — a to-do
+            // reminder always fires against one (before the threshold branch,
+            // since todos carry no wear threshold at all; the nullable read
+            // goes through a local — smart casts do not cross :shared).
+            reminder.subjectKey.startsWith(TODO_SUBJECT_PREFIX) -> {
+                val dueDay = reminder.dueAtEpochDay
+                if (dueDay == null) {
+                    reminder.level.orEmpty()
+                } else {
+                    context.getString(R.string.notifications_todo_due, formatDate(context, dueDay))
+                }
+            }
+
             reminder.subjectKey.startsWith(OIL_SUBJECT_PREFIX) -> oilText(context, reminder)
 
             // Parts and plans share the wear wording: a plan reads like the
@@ -156,6 +169,8 @@ object ReminderTexts {
     private const val OIL_SUBJECT_PREFIX = "oil:"
 
     private const val PLAN_SUBJECT_PREFIX = "plan:"
+
+    private const val TODO_SUBJECT_PREFIX = "todo:"
 
     /** "<car> · <part or policy>"; just the name when the car is unknown. */
     private fun displayName(

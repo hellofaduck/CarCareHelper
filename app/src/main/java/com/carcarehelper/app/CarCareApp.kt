@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Duration
 
 class CarCareApp : Application() {
     lateinit var container: AppContainer
@@ -212,9 +213,16 @@ class AppContainer(
                     plannedMaintenanceRepository = plannedMaintenanceRepository,
                     odometerRepository = odometerRepository,
                     oilRepository = oilRepository,
+                    todoItemRepository = todoItemRepository,
                 ),
             scope = applicationScope,
             scheduleCheck = { ReminderScheduler.scheduleDataChangeCheck(appContext) },
+            // The to-dos' precision wakes: "remind in advance" must not wait
+            // for the ~12 h periodic tick (see ReminderScheduler).
+            scheduleTodoWake = { todoId, delayMillis ->
+                ReminderScheduler.scheduleTodoLeadCheckAfter(appContext, todoId, Duration.ofMillis(delayMillis))
+            },
+            cancelTodoWake = { todoId -> ReminderScheduler.cancelTodoLeadCheck(appContext, todoId) },
         )
     }
 

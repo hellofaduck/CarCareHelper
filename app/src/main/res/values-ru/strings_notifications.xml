@@ -11,6 +11,9 @@
     <string name="reminder_due_at_km">Срок на %1$s км</string>
     <string name="reminder_due_on_date">Срок %1$s</string>
 
+    <!-- Напоминания о личных задачах -->
+    <string name="notifications_todo_due">Срок задачи: %1$s</string>
+
     <!-- Напоминания об окончании страховки -->
     <plurals name="insurance_days_left">
         <item quantity="one">Остался %1$d день</item>

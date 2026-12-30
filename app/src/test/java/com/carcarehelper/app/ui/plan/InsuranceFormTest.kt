@@ -1,11 +1,14 @@
 package com.carcarehelper.app.ui.plan
 
 import android.Manifest
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import com.carcarehelper.app.data.db.CarCareDatabase
 import com.carcarehelper.app.data.repository.AttachmentRepository
@@ -14,6 +17,7 @@ import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
@@ -87,8 +91,12 @@ class InsuranceFormTest {
         setPlanContent()
 
         composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodesWithText("Add insurance").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Reminders").fetchSemanticsNodes().isNotEmpty()
         }
+        // The to-do section (issue #39) sits between the reminders and the
+        // plans and pushed the insurance header just past the fold of the
+        // small test screen — bring the action on screen before tapping.
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Add insurance"))
         composeRule.onNodeWithText("Add insurance").performClick()
 
         // The start date is optional: unarmed by default, the checkbox arms
@@ -179,6 +187,7 @@ class InsuranceFormTest {
                             insuranceRepository = insuranceRepository,
                             plannedMaintenanceRepository =
                                 PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                            todoItemRepository = TodoItemRepository(database.todoItemDao),
                             servicePresetRepository = ServicePresetRepository(database.servicePresetDao()),
                             attachmentRepository = AttachmentRepository(database.attachmentDao()),
                             attachmentSaver = AttachmentSaver { _, _, _ -> null },

@@ -23,6 +23,8 @@ import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
+import com.carcarehelper.app.data.repository.TodoItemParams
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
@@ -54,6 +56,7 @@ class ReminderWorkerFixture {
             odometerRepository = OdometerRepository(db.odometerDao()),
             oilRepository = OilRepository(db.oilCheckDao, db.oilReminderDao),
             plannedMaintenanceRepository = PlannedMaintenanceRepository(db.plannedMaintenanceDao()),
+            todoItemRepository = TodoItemRepository(db.todoItemDao),
             shownStore = store,
             decisionStore = decisionStore,
             notifier = ReminderNotifier,
@@ -152,6 +155,28 @@ class ReminderWorkerFixture {
                     dueEpochDay = daysFromToday?.let { LocalDate.now().toEpochDay() + it },
                     dueKm = dueKm,
                     status = PlannedMaintenanceStatus.PLANNED,
+                ),
+            )
+        }
+
+    /**
+     * One active personal to-do with its due [daysFromToday] days away and an
+     * optional reminder lead; returns the new row's id.
+     */
+    fun seedTodo(
+        daysFromToday: Long? = null,
+        title: String = "Buy winter tires",
+        remindBeforeMinutes: Int? = null,
+        vehicleId: Long = this.vehicleId,
+    ): Long =
+        runBlocking {
+            TodoItemRepository(db.todoItemDao).save(
+                TodoItemParams(
+                    vehicleId = vehicleId,
+                    title = title,
+                    dueAtEpochDay = daysFromToday?.let { LocalDate.now().toEpochDay() + it },
+                    remindBeforeMinutes = remindBeforeMinutes,
+                    createdAtEpochDay = LocalDate.now().toEpochDay(),
                 ),
             )
         }

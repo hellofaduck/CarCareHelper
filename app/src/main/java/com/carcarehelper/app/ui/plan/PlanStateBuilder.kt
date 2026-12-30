@@ -77,6 +77,8 @@ internal fun buildPlanUiState(
         insurances = snapshot.insurances,
         plannedItems = snapshot.plannedItems,
         cancelledItems = snapshot.cancelledItems,
+        activeTodos = snapshot.activeTodos,
+        archivedTodos = snapshot.archivedTodos,
         presets = snapshot.presets,
     )
 }

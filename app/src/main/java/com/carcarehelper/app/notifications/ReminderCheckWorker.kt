@@ -11,6 +11,7 @@ import com.carcarehelper.app.core.reminders.PartReminderInput
 import com.carcarehelper.app.core.reminders.PlannedMaintenanceInput
 import com.carcarehelper.app.core.reminders.Reminder
 import com.carcarehelper.app.core.reminders.ReminderEngine
+import com.carcarehelper.app.core.reminders.TodoReminderInput
 import com.carcarehelper.app.core.toKdx
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
 import com.carcarehelper.app.data.db.entity.InsuranceTypeNames
@@ -20,6 +21,7 @@ import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.OilRepository
 import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -32,6 +34,7 @@ data class ReminderWorkerDeps(
     val odometerRepository: OdometerRepository,
     val oilRepository: OilRepository,
     val plannedMaintenanceRepository: PlannedMaintenanceRepository,
+    val todoItemRepository: TodoItemRepository,
     val shownStore: ShownReminderStore,
     /** The user's «убрать» / «отложить» decisions, made on the Plan tab. */
     val decisionStore: ReminderDecisionStore = NoReminderDecisions,
@@ -48,6 +51,7 @@ data class ReminderWorkerDeps(
                 odometerRepository = container.odometerRepository,
                 oilRepository = container.oilRepository,
                 plannedMaintenanceRepository = container.plannedMaintenanceRepository,
+                todoItemRepository = container.todoItemRepository,
                 shownStore = SharedPrefsShownReminderStore(appContext),
                 decisionStore = SharedPrefsReminderDecisionStore(appContext),
                 notifier = ReminderNotifier,
@@ -58,13 +62,13 @@ data class ReminderWorkerDeps(
 
 /**
  * Reminder check for every car in the garage: loads each vehicle's active
- * parts, insurances, open plans, oil check cadence and latest odometer
- * reading, evaluates them via [ReminderEngine], posts notifications for
- * reminders not shown before, sweeps notifications whose item stopped being
- * due, and nudges the user when an odometer log has gone stale. Every
- * reminder carries its car's name, so a notification always says which car it
- * is about. Also used as the one-off check scheduled after a snooze, a
- * permission grant or a data change ([ReminderCoordinator]).
+ * parts, insurances, open plans, personal to-dos, oil check cadence and
+ * latest odometer reading, evaluates them via [ReminderEngine], posts
+ * notifications for reminders not shown before, sweeps notifications whose
+ * item stopped being due, and nudges the user when an odometer log has gone
+ * stale. Every reminder carries its car's name, so a notification always says
+ * which car it is about. Also used as the one-off check scheduled after a
+ * snooze, a permission grant or a data change ([ReminderCoordinator]).
  */
 open class ReminderCheckWorker(
     context: Context,
@@ -133,6 +137,7 @@ open class ReminderCheckWorker(
         val parts = deps.partRepository.observeActiveForVehicle(vehicle.id).first()
         val insurances = deps.insuranceRepository.observeForVehicle(vehicle.id).first()
         val plans = deps.plannedMaintenanceRepository.observeOpenForVehicle(vehicle.id).first()
+        val todos = deps.todoItemRepository.observeActiveForVehicle(vehicle.id).first()
         val latestOdometer = deps.odometerRepository.latestForVehicle(vehicle.id)
         // Oil: the reminder needs a config row AND a recorded check to count
         // from — a car without either stays silent. The km dimension rides on
@@ -186,6 +191,24 @@ open class ReminderCheckWorker(
                             dueKm = plan.dueKm,
                         )
                     },
+                // A to-do reminds only when it has BOTH a due date and a lead:
+                // rows without either dimension stay quiet, like untracked parts.
+                todos =
+                    todos.mapNotNull { todo ->
+                        val dueAtEpochDay = todo.dueAtEpochDay
+                        val remindBeforeMinutes = todo.remindBeforeMinutes
+                        if (dueAtEpochDay == null || remindBeforeMinutes == null) {
+                            null
+                        } else {
+                            TodoReminderInput(
+                                todoId = todo.id,
+                                title = todo.title,
+                                dueAtEpochDay = dueAtEpochDay,
+                                remindBeforeMinutes = remindBeforeMinutes,
+                            )
+                        }
+                    },
+                nowEpochMillis = System.currentTimeMillis(),
             ).map { it.copy(vehicleName = vehicle.displayName) }
     }
 

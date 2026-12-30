@@ -137,6 +137,8 @@ class PlanReminderCardsTest {
                         object : PlanActions {
                             override fun onAddPlan() = Unit
 
+                            override fun onAddTodo() = Unit
+
                             override fun onEditPlan(id: Long) {
                                 editedIds += id
                             }
@@ -201,6 +203,8 @@ class PlanReminderCardsTest {
     private fun noOpActions(): PlanActions =
         object : PlanActions {
             override fun onAddPlan() = Unit
+
+            override fun onAddTodo() = Unit
 
             override fun onMarkPlanDone(id: Long) = Unit
 

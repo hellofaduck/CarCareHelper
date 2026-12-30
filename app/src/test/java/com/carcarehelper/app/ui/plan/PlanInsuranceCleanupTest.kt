@@ -12,6 +12,7 @@ import com.carcarehelper.app.data.repository.OdometerRepository
 import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleParams
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.settings.FakeVehicleSelectionStore
@@ -80,6 +81,7 @@ class PlanInsuranceCleanupTest {
                     odometerRepository = OdometerRepository(database.odometerDao()),
                     insuranceRepository = insuranceRepository,
                     plannedMaintenanceRepository = PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                    todoItemRepository = TodoItemRepository(database.todoItemDao),
                     servicePresetRepository = ServicePresetRepository(database.servicePresetDao()),
                     attachmentRepository = attachmentRepository,
                     attachmentSaver = AttachmentSaver { _: Uri, _: String, _: String? -> null },

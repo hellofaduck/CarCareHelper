@@ -11,6 +11,9 @@
     <string name="reminder_due_at_km">Due at %1$s km</string>
     <string name="reminder_due_on_date">Due on %1$s</string>
 
+    <!-- Personal to-do reminders -->
+    <string name="notifications_todo_due">Task due: %1$s</string>
+
     <!-- Insurance expiry reminders -->
     <plurals name="insurance_days_left">
         <item quantity="one">%1$d day left</item>

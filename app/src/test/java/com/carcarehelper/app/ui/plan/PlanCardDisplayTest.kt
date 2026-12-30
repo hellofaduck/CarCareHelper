@@ -146,6 +146,8 @@ class PlanCardDisplayTest {
         object : PlanActions {
             override fun onAddPlan() = Unit
 
+            override fun onAddTodo() = Unit
+
             override fun onEditPlan(id: Long) = Unit
 
             override fun onMarkPlanDone(id: Long) = Unit

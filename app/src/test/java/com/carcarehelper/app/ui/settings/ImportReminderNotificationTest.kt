@@ -43,6 +43,7 @@ import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
 import com.carcarehelper.app.data.repository.TireSetRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.notifications.NoReminderDecisions
 import com.carcarehelper.app.notifications.ReminderCheckWorker
@@ -243,6 +244,7 @@ class ImportReminderNotificationTest {
                 oilRepository = OilRepository(database.oilCheckDao, database.oilReminderDao),
                 plannedMaintenanceRepository =
                     PlannedMaintenanceRepository(database.plannedMaintenanceDao()),
+                todoItemRepository = TodoItemRepository(database.todoItemDao),
                 shownStore = SharedPrefsShownReminderStore(appContext),
                 decisionStore = NoReminderDecisions,
                 notifier = ReminderNotifier,

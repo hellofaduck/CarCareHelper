@@ -23,6 +23,23 @@
     <string name="plan_edit_cd">Изменить план</string>
     <string name="plan_form_edit_title">Изменить план</string>
 
+    <!-- Вкладка «План»: личные задачи -->
+    <string name="plan_section_todos">Задачи</string>
+    <string name="plan_add_todo">Добавить</string>
+    <string name="todo_form_title_new">Новая задача</string>
+    <string name="todo_form_title_edit">Задача</string>
+    <string name="todo_field_title">Заголовок</string>
+    <string name="todo_field_note">Заметка</string>
+    <string name="todo_field_due_date">Срок</string>
+    <string name="todo_field_remind_before">Напомнить заранее</string>
+    <string name="todo_remind_off">Не напоминать</string>
+    <string name="todo_remind_12h">За 12 часов</string>
+    <string name="todo_remind_1d">За 1 день</string>
+    <string name="todo_remind_2d">За 2 дня</string>
+    <string name="todo_remind_3d">За 3 дня</string>
+    <string name="todo_remind_7d">За неделю</string>
+    <string name="todo_archive_title">Архив задач</string>
+
     <!-- Plan tab: maintenance plans section -->
     <string name="plan_section_plans">Планы ТО</string>
     <string name="plan_add_plan">+ План</string>

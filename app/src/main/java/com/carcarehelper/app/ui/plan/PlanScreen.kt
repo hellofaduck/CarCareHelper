@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,7 +116,12 @@ internal fun PlanScreen(
     )
 }
 
-/** Actions the Plan tab content can trigger. */
+/**
+ * Actions the Plan tab content can trigger. TooManyFunctions is suppressed on
+ * purpose: this is a flat routing table — one method per user affordance;
+ * grouping them would only move the names around.
+ */
+@Suppress("TooManyFunctions")
 internal interface PlanActions {
     fun onAddPlan()
 
@@ -127,6 +133,21 @@ internal interface PlanActions {
     fun onCancelPlan(id: Long)
 
     fun onDeletePlan(id: Long)
+
+    /** Opens the to-do form for a new personal task. */
+    fun onAddTodo()
+
+    /** Opens the to-do form on an existing row (its note lives inside). */
+    fun onEditTodo(id: Long) = Unit
+
+    /** Archives a to-do (completed today); the row moves to the archive. */
+    fun onCompleteTodo(id: Long) = Unit
+
+    /** Puts an archived to-do back on the active list. */
+    fun onUnarchiveTodo(id: Long) = Unit
+
+    /** Removes an archived to-do outright. */
+    fun onDeleteTodo(id: Long) = Unit
 
     fun onAddInsurance()
 
@@ -170,6 +191,7 @@ private fun rememberDefaultPlanDependencies(): PlanDependencies {
             odometerRepository = container.odometerRepository,
             insuranceRepository = container.insuranceRepository,
             plannedMaintenanceRepository = container.plannedMaintenanceRepository,
+            todoItemRepository = container.todoItemRepository,
             servicePresetRepository = container.servicePresetRepository,
             attachmentRepository = container.attachmentRepository,
             attachmentSaver = attachmentSaver,
@@ -254,6 +276,8 @@ internal fun PlanContent(
                 )
             }
         }
+        // Personal to-dos (issue #39) — see [todoSection].
+        todoSection(state = state, actions = actions)
         // Maintenance plans.
         item(key = PLANS_HEADER_KEY) {
             SectionHeader(
@@ -327,6 +351,43 @@ internal fun PlanContent(
     }
 }
 
+/**
+ * The personal to-dos block (issue #39): header with its add action, the
+ * active rows and the collapsed archive. No empty hint by design — the
+ * header is always visible; with no active tasks there are simply no rows.
+ */
+private fun LazyListScope.todoSection(
+    state: PlanUiState,
+    actions: PlanActions,
+) {
+    item(key = TODO_HEADER_KEY) {
+        SectionHeader(
+            title = stringResource(R.string.plan_section_todos),
+            actionText = stringResource(R.string.plan_add_todo),
+            onAction = actions::onAddTodo,
+        )
+    }
+    items(items = state.activeTodos, key = { todo -> "todo-${todo.id}" }) { todo ->
+        TodoRow(
+            item = todo,
+            onToggle = { actions.onCompleteTodo(todo.id) },
+            onOpen = { actions.onEditTodo(todo.id) },
+        )
+    }
+    // The completed to-dos, behind a collapsed header — completing keeps the
+    // row reachable (and unarchivable/deletable) instead of discarding it
+    // silently.
+    if (state.archivedTodos.isNotEmpty()) {
+        item(key = TODO_ARCHIVE_KEY) {
+            TodoArchiveSection(
+                items = state.archivedTodos,
+                onUnarchive = actions::onUnarchiveTodo,
+                onDelete = actions::onDeleteTodo,
+            )
+        }
+    }
+}
+
 @Composable
 private fun appContainer() = (LocalContext.current.applicationContext as CarCareApp).container
 
@@ -337,6 +398,10 @@ private const val REMINDERS_HEADER_KEY = "reminders-header"
 private const val ALL_OK_KEY = "all-ok"
 
 private const val HIDDEN_KEY = "hidden-reminders"
+
+private const val TODO_HEADER_KEY = "todos-header"
+
+private const val TODO_ARCHIVE_KEY = "todo-archive"
 
 private const val PLANS_HEADER_KEY = "plans-header"
 
