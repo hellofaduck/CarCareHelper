@@ -270,13 +270,69 @@ jobs:
         # is the scheduled/dispatch path's ONLY push and it happens after all
         # validations. The checkout pinned a sha (detached HEAD), so push
         # HEAD:main — a plain "main" refspec has no local branch to push.
-        # NOTE: pushing a commit without check runs to a protected main needs
-        # the repo's branch protection to allow the workflow's bot (see
-        # docs/PUBLISHING.md "Weekly automated dependency releases"). --atomic:
-        # if the protection rejects the main refspec, the tag must NOT land
-        # either — an orphan tag with a release would strand the version.
+        #
+        # The bump commit has no check runs of its own, and required checks
+        # gate DIRECT pushes to main too (the bot is no admin — no bypass).
+        # So it enters main already carrying its own green pipeline: pushed
+        # first to a temporary branch, ci.yml dispatched onto that exact sha
+        # (workflow_dispatch is the one event a GITHUB_TOKEN may still
+        # trigger — the same trick the automerge recovery cycle proved), the
+        # required check awaited on that sha, then the atomic land. No
+        # bypass actor needed. --atomic stays: if the main refspec were
+        # still rejected, the tag must NOT land either — an orphan tag with
+        # a release would strand the version. Fail-closed: a bumped tree
+        # whose pipeline is red or silent exits 1 BEFORE anything reaches
+        # main (the built APK survives as the run artifact above; the next
+        # scheduled run retries with a fresh bump).
         if: github.event_name != 'push' && steps.resolve_tag.outputs.release_tag != ''
-        run: git push --atomic origin HEAD:main "$RELEASE_TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRED_CHECK_NAME: pipeline # ci.yml's job name = the check-run name
+        run: |
+          bump_sha="$(git rev-parse HEAD)"
+          temp_branch="release-bump/$(date +%Y%m%d%H%M%S)"
+          cleanup() {
+            git push origin --delete "$temp_branch" >/dev/null 2>&1 || true
+          }
+
+          # 1) The dispatch needs a ref to target — and ci.yml on this branch
+          #    is main's own copy, which carries the workflow_dispatch trigger.
+          git push origin "HEAD:refs/heads/$temp_branch"
+          trap cleanup EXIT
+
+          # 2) Dispatch ci.yml pinned to the exact bump sha...
+          gh workflow run ci.yml --ref "$temp_branch" -f "ref=$bump_sha"
+
+          # 3) ...and poll THAT sha's check runs — same shape as the
+          #    automerge script's wait_checks (red set + required success),
+          #    because "no failing checks" alone is meaningless. ~25 min cap;
+          #    live pipeline runs take 3-18 min.
+          red_sel='.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled" or .conclusion == "action_required" or .conclusion == "startup_failure"'
+          jq_program="if (.check_runs | length) == 0 then \"EMPTY\"
+            elif ([.check_runs[] | select($red_sel)] | length) > 0 then \"RED\"
+            elif ([.check_runs[] | select(.name == \"$REQUIRED_CHECK_NAME\" and .conclusion == \"success\")] | length) > 0 then \"GREEN\"
+            else \"WAIT\" end"
+          deadline=$(( $(date +%s) + 25 * 60 ))
+          while :; do
+            verdict="$(gh api "repos/{owner}/{repo}/commits/$bump_sha/check-runs" \
+              --jq "$jq_program" 2>/dev/null || true)"
+            case "$verdict" in
+              GREEN) break ;;
+              RED)
+                echo "pipeline went red on the bump commit $bump_sha — nothing was pushed" >&2
+                exit 1
+                ;;
+            esac
+            [ "$(date +%s)" -lt "$deadline" ] || {
+              echo "pipeline never turned green on $bump_sha within 25 min — nothing was pushed" >&2
+              exit 1
+            }
+            sleep 30
+          done
+          echo "pipeline green on $bump_sha — landing main + tag"
+
+          # 4) The only push to main, AFTER the bumped tree validated itself.
+          git push --atomic origin HEAD:main "$RELEASE_TAG"
 
       - name: Create GitHub Release
         if: steps.resolve_tag.outputs.release_tag != ''

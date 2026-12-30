@@ -279,31 +279,33 @@ feature, docs — and the scheduled run ends as a green no-op printing
 - The built APK is uploaded as a run artifact (`release-dist`) before the
   release/push steps, so a late failure never loses the build.
 
-### One-time owner action for the release push + disabling
+### One-time owner action + disabling
 
-The schedule path's ONLY push lands the bump commit on protected main. The
-repo uses classic branch protection with a required status check
-("pipeline"), and GitHub applies required checks to direct pushes: the owner
-(admin, `enforce_admins=false`) bypasses them — that is why manual
-`release.sh` pushes work — but `github-actions[bot]` does not, and classic
-protection has no per-actor bypass list. Its push is rejected at pre-receive;
-the workflow pushes with `--atomic`, so a rejection strands no tag and
-publishes nothing. To let the weekly automation publish, do ONE of:
+ONE settings action remains before the weekly automation can publish:
+Settings → Branches → main → required status checks — remove
+`CarCareHelper | Default | Build - iOS` (Xcode Cloud, app 117084).
+Rationale: Xcode Cloud never reports on dependabot branches (its check suite
+sits pending with no check run forever — verified on head 0ec3211), so as a
+required check it blocks every dependency PR forever while validating
+nothing there. The check stays visible on PRs — just non-blocking. While
+there, confirm no merge queue is enabled on main (same page).
 
-- **Recommended — ruleset:** Settings → Rules → New branch ruleset for `main`
-  with the same rules as today (required check "pipeline", branches up to
-  date, no force pushes) and `github-actions[bot]` in the bypass list
-  ("Allow specified actors to bypass"); or
-- **Alternative — owner token:** keep classic protection and store an
-  owner-identity fine-grained PAT (contents:write, this repo only) as the
-  Actions secret `RELEASE_PUSH_TOKEN`, used only by the push step. Not
-  recommended: a token in secrets outlives review of future workflow edits.
+The scheduled release push needs NO bypass actor: required checks gate
+direct pushes too, so the bump commit gets its own green `pipeline` run
+before entering main. The release job pushes it to a temporary
+`release-bump/<timestamp>` branch, dispatches ci.yml onto that exact sha
+(`gh workflow run ci.yml --ref <branch> -f ref=<sha>` — workflow_dispatch
+is the one event a GITHUB_TOKEN may still trigger), waits (≤25 min; live
+pipeline runs take 3–18 min) for the required check on that sha, and only
+then lands `git push --atomic origin HEAD:main <tag>`. Fail-closed: a red
+or silent pipeline exits the run before anything reaches main (nothing is
+lost — the built APK survives as the run artifact and the next Friday retry
+bumps fresh). The temp branch is deleted on step exit; a leftover would be
+harmless anyway.
 
-Until then the weekly runs still MERGE the safe PRs; they end red at the
-push step ONLY when there is actually something to release — never partially
-published. To switch the automation off entirely: `gh workflow disable
-release` stops merging AND releasing (including the tag path — re-enable it
-for manual releases).
+To switch the automation off entirely: `gh workflow disable release` stops
+merging AND releasing (including the tag path — re-enable it for manual
+releases).
 
 The workflow's own pushes do NOT re-trigger it: GitHub refuses workflow
 events created by GITHUB_TOKEN (recursion guard) — do not "fix" that.
