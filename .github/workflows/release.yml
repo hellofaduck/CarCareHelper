@@ -27,7 +27,7 @@ on:
 
 permissions:
   contents: write        # release commit + tag push, GitHub Release creation
-  pull-requests: write   # update-branch + squash-merge the dependabot PRs
+  pull-requests: write   # @dependabot rebase comments + squash-merge the dependabot PRs
   actions: write         # one rerun of failed jobs on a red dependabot head
 
 # Never publish two releases concurrently; a second run queues.
@@ -276,9 +276,9 @@ jobs:
         # So it enters main already carrying its own green pipeline: pushed
         # first to a temporary branch, ci.yml dispatched onto that exact sha
         # (workflow_dispatch is the one event a GITHUB_TOKEN may still
-        # trigger — the same trick the automerge recovery cycle proved), the
-        # required check awaited on that sha, then the atomic land. No
-        # bypass actor needed. --atomic stays: if the main refspec were
+        # trigger). Whether the direct-push evaluation accepts a dispatched
+        # sha check is the documented open unknown (docs/PUBLISHING.md) —
+        # fail-closed below covers a rejection. --atomic stays: if the main refspec were
         # still rejected, the tag must NOT land either — an orphan tag with
         # a release would strand the version. Fail-closed: a bumped tree
         # whose pipeline is red or silent exits 1 BEFORE anything reaches

@@ -242,66 +242,72 @@ feature, docs — and the scheduled run ends as a green no-op printing
 
 ### Failure modes (nothing is lost — next week retries)
 
-- Readiness is judged by the REQUIRED check (`REQUIRED_CHECK_NAME`, default
-  `pipeline` — the ci.yml job name, which is exactly the check-run name
-  GitHub attaches) on the PINNED head sha, never by "all checks pass": a live
-  run (52536322599) saw an unrelated repo-level check sitting green next to a
-  missing required one.
-- The lesson that cost that live run and shaped the merge flow: update-branch
-  from inside a workflow pushes with GITHUB_TOKEN, and token pushes trigger
-  NO workflows — the new head never gets the required check (a
-  "recursion-guard orphan") and protection correctly rejects the merge, while
-  fresh dependabot heads DO carry real CI (dependabot's own pushes are not
-  token-bound). Hence merge-first — a green head merges as-is, no
-  update-branch, no extra CI — and only on a base-policy rejection (or a
-  MISSING check: the required check never appeared within `REQUIRED_GRACE_MIN`,
-  default 4 min) ONE recovery cycle: update-branch, dispatch ci.yml onto the
-  pinned new head (`gh workflow run ci.yml --ref <branch> -f ref=<sha>` —
-  workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
-  for the check, merge again.
+- Readiness is judged from the PR's OWN check rollup (`gh pr checks` — the
+  exact view branch protection evaluates at merge time), never from
+  sha-level check runs and never by "all checks pass". A dispatched ci.yml
+  run can sit green on the head sha while `gh pr checks` reports nothing —
+  sha-level checks are invisible to the merge evaluation (the live probe
+  that killed the v4 dispatch recovery) — and an unrelated repo-level check
+  can sit green next to a missing required one (live run 52536322599). The
+  required check (`REQUIRED_CHECK_NAME`, default `pipeline`) must have
+  bucket `pass` in the rollup with nothing red.
+- The bot never manufactures CI for a PR branch, because nothing a workflow
+  pushes can give that PR a genuine check: GITHUB_TOKEN pushes trigger NO
+  workflows (recursion guard — an `update-branch` head stays check-less,
+  run 52536322599), and a self-dispatched ci.yml run is green on the sha yet
+  never reaches the PR rollup the merge reads. Only dependabot's own pushes
+  carry real PR CI. Hence merge-first — a fresh green head merges as-is with
+  no extra CI — and ONE recovery cycle for everything else: comment
+  `@dependabot rebase`, wait for dependabot's own push to move the branch
+  tip (`REBASE_WAIT_MIN`, default 15 min), judge the genuine pull_request
+  CI that rebase triggers, merge again. A PR whose branch the bot once
+  touched (an "orphan" with no rollup at all; `REQUIRED_GRACE_MIN`, default
+  4 min, decides) is only ever repairable by that dependabot rebase.
 - The head sha is ALWAYS resolved from the git ref (`git ls-remote origin
   refs/heads/<branch>`), never from the PR API: `headRefOid` lags the branch
-  for minutes after `update-branch`, and a live run (52539654230) dispatched
-  and waited on stale pre-update shas while the true tips went green — the
-  ref is synchronous truth, the same thing the merge itself evaluates.
-- Dispatch failure (`SKIPPED-DISPATCH`): e.g. a stale branch whose ci.yml
-  predates the `workflow_dispatch` trigger — dependabot rebases the branch
-  and next Friday it works.
+  for minutes after any push, and a live run (52539654230) dispatched and
+  judged stale pre-push shas while the true tips moved on — the ref is
+  synchronous truth, the same thing the merge itself evaluates. The PR view
+  is consulted only as a convergence gate before the FIRST merge attempt:
+  if it has not caught up with the pinned tip in ~30 s, the head is treated
+  as orphaned and enters the recovery cycle (not an error).
+- Recovery failures are skips, not errors: a failed comment
+  (`SKIPPED-COMMENT`) or a tip that never moves (`SKIPPED-NOREBASE` —
+  dependabot may not serve commands from the Actions bot, or may just be
+  slow) leave the PR open for manual / next-week handling.
 - Red CI on a safe PR: failed jobs are rerun ONCE (Maven Central 429s are the
   known flake family); still red → the PR is skipped.
 - CI pending beyond `PER_PR_WAIT_MIN` (45 min): the PR is skipped as slow CI.
 - Time budget (`TIME_BUDGET_MIN`, 240 min) exhausted: leftovers are reported
   (`LEFT-BUDGET`) and retried next Friday.
-- Merge rejected twice, or for non-policy reasons: skipped; dependabot
-  rebases the branch on its own.
+- Merge rejected for non-policy reasons, or rejected again after a recovery
+  cycle: skipped (`SKIPPED-BLOCKED`); the PR stays open for manual handling.
 - If main moves during the long check job, the release job's guard ends the
   run cleanly before anything is published.
 - The built APK is uploaded as a run artifact (`release-dist`) before the
   release/push steps, so a late failure never loses the build.
 
-### One-time owner action + disabling
+### Owner action + disabling
 
-ONE settings action remains before the weekly automation can publish:
-Settings → Branches → main → required status checks — remove
-`CarCareHelper | Default | Build - iOS` (Xcode Cloud, app 117084).
-Rationale: Xcode Cloud never reports on dependabot branches (its check suite
-sits pending with no check run forever — verified on head 0ec3211), so as a
-required check it blocks every dependency PR forever while validating
-nothing there. The check stays visible on PRs — just non-blocking. While
-there, confirm no merge queue is enabled on main (same page).
+No owner action is required for the merge automation. Branch protection on
+main (required check: `pipeline` only; no PR-review requirement; no merge
+queue) is satisfied purely by dependabot's own CI: fresh PR heads carry a
+real `pipeline` run, and a recovered PR gets one from dependabot's rebase.
+Nothing the automation pushes itself is ever relied on (see Failure modes
+for why nothing else CAN give a PR a genuine check).
 
-The scheduled release push needs NO bypass actor: required checks gate
-direct pushes too, so the bump commit gets its own green `pipeline` run
-before entering main. The release job pushes it to a temporary
-`release-bump/<timestamp>` branch, dispatches ci.yml onto that exact sha
-(`gh workflow run ci.yml --ref <branch> -f ref=<sha>` — workflow_dispatch
-is the one event a GITHUB_TOKEN may still trigger), waits (≤25 min; live
-pipeline runs take 3–18 min) for the required check on that sha, and only
-then lands `git push --atomic origin HEAD:main <tag>`. Fail-closed: a red
-or silent pipeline exits the run before anything reaches main (nothing is
-lost — the built APK survives as the run artifact and the next Friday retry
-bumps fresh). The temp branch is deleted on step exit; a leftover would be
-harmless anyway.
+One open unknown remains, stated honestly: the scheduled release PUSH has
+never been exercised live. That flow (release.yml: release commit →
+temporary `release-bump/<timestamp>` branch → ci.yml dispatched onto the
+exact sha → sha-level check awaited, ≤25 min → `git push --atomic origin
+HEAD:main <tag>`) depends on whether DIRECT-push required-check evaluation
+accepts a dispatched check — the same check kind that PR merge rollups
+ignore. If protection rejects the push, the run fails closed BEFORE
+anything reaches main (the tag does not land either — the push is
+`--atomic`), the built APK is already safe as the `release-dist` run
+artifact, and the owner publishes the same content through the manual path:
+`scripts/release.sh bump` + tag push. The temp branch is deleted on step
+exit; a leftover would be harmless anyway.
 
 To switch the automation off entirely: `gh workflow disable release` stops
 merging AND releasing (including the tag path — re-enable it for manual

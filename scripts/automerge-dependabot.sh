@@ -3,28 +3,41 @@
 # dependency releases (docs/PUBLISHING.md "Weekly automated dependency
 # releases").
 #
-# Why merge-first, not update-then-merge: readiness is judged by the REQUIRED
-# check (REQUIRED_CHECK_NAME, default "pipeline" — the ci.yml job name, which
-# is exactly the check-run name GitHub attaches) on the PINNED head sha, and
-# fresh dependabot heads already carry it (dependabot's own pushes get CI). A
-# green head therefore merges as-is, with no extra CI. update-branch is NOT
-# used proactively: it pushes with GITHUB_TOKEN, and token pushes trigger NO
-# workflows (recursion guard) — run 52536322599 left two orphan heads with no
-# "pipeline" check at all, and protection correctly rejected both merges.
-# When a head cannot be merged as-is (base-policy rejection) or its required
-# check never even appeared (MISSING within REQUIRED_GRACE_MIN), ONE recovery
-# cycle runs: update-branch, dispatch ci.yml onto the pinned new head
-# (workflow_dispatch is the one event a GITHUB_TOKEN may still trigger), wait
-# for the check, merge again.
+# Architecture, fixed by three live probes. The bot NEVER manufactures CI
+# for a PR branch, because nothing a workflow pushes can give that PR a
+# genuine check:
+#   1. GITHUB_TOKEN pushes trigger NO workflows (GitHub's recursion guard):
+#      `gh pr update-branch` moves the PR branch, but the synchronize CI
+#      never runs — the created pull_request run sits in action_required
+#      forever (run 52536322599 left two such orphan heads, and protection
+#      correctly rejected both merges).
+#   2. `gh workflow run ci.yml` on a PR head DOES run and goes green on the
+#      sha — but that check never appears in the PR's own check rollup: the
+#      live probe on such a head had `gh pr checks` reporting "no checks
+#      reported" and an empty statusCheckRollup. Branch protection evaluates
+#      the ROLLUP, so the merge stays rejected no matter how green the
+#      sha-level run is.
+#   3. `gh pr view --json headRefOid` lags the branch for minutes after a
+#      push; only `git ls-remote origin refs/heads/<branch>` is synchronous
+#      truth (run 52539654230 dispatched and judged stale pre-push shas).
+# Hence: heads are pinned from the git ref (head_sha_from_ref), readiness is
+# judged from the PR's OWN rollup (`gh pr checks` — exactly the view branch
+# protection evaluates), and the only pushes carrying GENUINE PR CI are
+# dependabot's own. Fresh green heads merge as-is with no extra CI; anything
+# unmergeable gets ONE recovery cycle that comments "@dependabot rebase" and
+# waits for dependabot's own push — a third-party push, so the real
+# pull_request CI lands in the rollup and a second merge succeeds for the
+# right reason. The script itself never touches a PR branch.
 #
-# Heads are resolved ONLY from the git ref (git ls-remote), never from the PR
-# API: headRefOid lags the branch for minutes after update-branch, and run
-# 52539654230 dispatched and waited on stale pre-update shas while the true
-# tips went green. The ref is synchronous truth — the same thing the merge
-# itself later evaluates — so dispatch, wait and merge always agree on one
-# sha. Whatever still does not merge survives for the next scheduled run;
-# skips are normal outcomes, not failures (exit stays 0 — only broken
-# auth/gh/network exit 1).
+# The PR-API head is consulted exactly once, as a convergence gate before
+# the FIRST merge attempt: the rollup just judged must describe the same tip
+# the merge will evaluate (judging a lagged PR view against a moved tip is
+# what broke live run #2). A view that never catches up within ~30 s is the
+# same orphan family as a MISSING check and goes to recovery — not an error.
+#
+# Whatever still does not merge survives for the next scheduled run; skips
+# are normal outcomes, not failures (exit stays 0 — only broken auth/gh/
+# network exit 1).
 #
 # Safety policy (classify_title): only titles exactly matching dependabot's
 # "build(deps): Bump X from A to B" participate; denylisted components,
@@ -41,8 +54,12 @@
 # Env: GH_TOKEN (Actions: github.token; locally: the gh compose service),
 # TIME_BUDGET_MIN (default 240), PER_PR_WAIT_MIN (default 45),
 # REQUIRED_CHECK_NAME (default "pipeline" — must match the ci.yml job name),
-# REQUIRED_GRACE_MIN (default 4; the required check not appearing on the
-# pinned sha within this many minutes means CI is never coming).
+# REQUIRED_GRACE_MIN (default 4; the required check not appearing in the
+# rollup within this many minutes means CI is never coming),
+# REBASE_WAIT_MIN (default 15; how long a recovery cycle waits for
+# dependabot to serve the rebase before giving up),
+# POLL_SLEEP_SEC (default 60; poll cadence — the offline mock suite
+# scripts/automerge-mock-test.sh shrinks it to run scenarios in seconds).
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
@@ -51,28 +68,35 @@ TIME_BUDGET_MIN="${TIME_BUDGET_MIN:-240}"
 PER_PR_WAIT_MIN="${PER_PR_WAIT_MIN:-45}"
 REQUIRED_CHECK_NAME="${REQUIRED_CHECK_NAME:-pipeline}"
 REQUIRED_GRACE_MIN="${REQUIRED_GRACE_MIN:-4}"
+REBASE_WAIT_MIN="${REBASE_WAIT_MIN:-15}"
+# Production cadence; the mock suite sets 0/1 so whole scenarios run in
+# seconds. 0 is meaningful: zero grace = decide MISSING on the first poll.
+POLL_SLEEP_SEC="${POLL_SLEEP_SEC:-60}"
 BUDGET_DEADLINE=0    # set after flag parsing
-FAILED_LINKS=""      # failed check details_urls of the sha currently judged
+FAILED_LINKS=""      # failed check links of the rollup currently judged
 PR_SHA=""            # true branch tip, resolved via git ls-remote
 MERGE_ERR=""
 
-# gh embeds gojq (`--jq`, also on `gh api`) — the local alpine gh image has no
-# jq binary, and Actions runners should not need one either. Verdicts over the
-# check runs of ONE pinned sha (the live run 52536322599 lesson: "no failing
-# checks" is meaningless — an unrelated repo-level check can sit green next to
-# a MISSING required check):
-#   RED    any failure/timed_out/cancelled, plus action_required/
-#          startup_failure (both leave protection unsatisfied) — details_urls
-#          ride along for the rerun attempt
-#   GREEN  the required check concluded success and nothing is red
+# gh embeds gojq (`--jq`) — the local alpine gh image has no jq binary, and
+# Actions runners should not need one either. Verdicts over the PR's OWN
+# check rollup (`gh pr checks <num> --json bucket,name,link`): the exact
+# view branch protection evaluates at merge time. This replaced v4's
+# sha-level commits/<sha>/check-runs polling after live testing proved dead
+# end 2 — a dispatched run can sit green on the sha while the rollup stays
+# empty, and only the rollup decides the merge:
+#   RED    any fail/cancel bucket, plus action_required (it shows up as its
+#          own bucket, and an awaiting-approval run never passes protection)
+#          — links ride along for the one-rerun attempt
+#   GREEN  a check named exactly REQUIRED_CHECK_NAME with bucket pass, and
+#          nothing red
 #   REQWAIT/WAIT/EMPTY — keep polling; the grace and PER_PR caps decide
 #          MISSING vs SLOW. "skipping" never blocks, same as before.
-RED_SEL='.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled" or .conclusion == "action_required" or .conclusion == "startup_failure"'
-CHECKRUNS_JQ="if (.check_runs | length) == 0 then \"EMPTY\" \
-elif ([.check_runs[] | select($RED_SEL)] | length) > 0 then \"RED:\" + \
-([.check_runs[] | select($RED_SEL) | (.details_url // \"\")] | join(\",\")) \
-elif ([.check_runs[] | select(.name == \"$REQUIRED_CHECK_NAME\" and .conclusion == \"success\")] | length) > 0 then \"GREEN\" \
-elif ([.check_runs[] | select(.name == \"$REQUIRED_CHECK_NAME\")] | length) > 0 then \"REQWAIT\" \
+RED_SEL='.bucket == "fail" or .bucket == "cancel" or .bucket == "action_required"'
+ROLLUP_JQ="if (. | length) == 0 then \"EMPTY\" \
+elif ([.[] | select($RED_SEL)] | length) > 0 then \"RED:\" + \
+([.[] | select($RED_SEL) | (.link // \"\")] | join(\",\")) \
+elif ([.[] | select(.name == \"$REQUIRED_CHECK_NAME\" and .bucket == \"pass\")] | length) > 0 then \"GREEN\" \
+elif ([.[] | select(.name == \"$REQUIRED_CHECK_NAME\")] | length) > 0 then \"REQWAIT\" \
 else \"WAIT\" end"
 
 usage() {
@@ -249,25 +273,29 @@ budget_left() {
     [ "$(date +%s)" -lt "$BUDGET_DEADLINE" ]
 }
 
-# Poll the check runs of ONE pinned sha. The caller captures the sha BEFORE
-# the loop and it is never re-resolved here — a mid-wait re-resolve could
-# silently judge a different tree than the one a merge would ship. Returns:
-#   0 GREEN   required check succeeded, nothing red
-#   2 RED     something is red — failed details_urls in FAILED_LINKS
+# Poll the PR's OWN check rollup. The key is the PR number, not a sha: the
+# rollup follows the PR head wherever the PR object says it is — which is
+# precisely the input the merge evaluation will use, so no sha-level verdict
+# can desync from it (a pinned-sha wait is exactly what let the dispatched
+# check of dead end 2 look green while the merge kept failing). Returns:
+#   0 GREEN   required check bucket=pass, nothing red
+#   2 RED     something is red — rollup links in FAILED_LINKS
 #   3 SLOW    required check seen but not green beyond PER_PR_WAIT_MIN
 #             (also the budget-exhausted exit; the caller re-checks budget_left
 #             to label it LEFT-BUDGET)
 #   4 MISSING required check never appeared within REQUIRED_GRACE_MIN — the
-#             recursion-guard orphan-head signature: CI is never coming
+#             orphan-head signature (an earlier run moved the branch with
+#             GITHUB_TOKEN; CI is never coming)
 wait_checks() {
-    local sha="$1" out seen_required=false
+    local num="$1" out seen_required=false
     local wait_deadline=$(( $(date +%s) + PER_PR_WAIT_MIN * 60 ))
     local grace_deadline=$(( $(date +%s) + REQUIRED_GRACE_MIN * 60 ))
     FAILED_LINKS=""
     while :; do
-        # GH_REPO (exported in main) fills the {owner}/{repo} placeholders.
-        out="$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs" \
-            --jq "$CHECKRUNS_JQ" 2>/dev/null || true)"
+        # GH_REPO (exported in main) scopes <num> to this repo. `gh pr checks`
+        # exits non-zero for pending (4) and failing (8) rollups by design —
+        # the verdict JSON on stdout is what matters, hence `|| true`.
+        out="$(gh pr checks "$num" --json bucket,name,link --jq "$ROLLUP_JQ" 2>/dev/null || true)"
         case "$out" in
         GREEN) return 0 ;;
         RED:*)
@@ -286,14 +314,14 @@ wait_checks() {
         if [ "$seen_required" = false ] && [ "$(date +%s)" -ge "$grace_deadline" ]; then
             return 4
         fi
-        sleep 60
+        sleep "$POLL_SLEEP_SEC"
     done
 }
 
 # Resolve a branch's TRUE tip from the git ref, never from the PR API: the
-# PR object's headRefOid lags the branch for minutes after update-branch
-# moves it (live run 52539654230 dispatched CI onto the true tips while every
-# verdict judged the stale pre-update shas). `git ls-remote` reads the ref
+# PR object's headRefOid lags the branch for minutes after any push (live
+# run 52539654230 dispatched CI onto the true tips while every verdict
+# judged the stale pre-push shas). `git ls-remote` reads the ref
 # synchronously — the same source the merge itself later evaluates — so the
 # pinned sha can never desync from what the merge sees. Sets PR_SHA; non-zero
 # when the ref is gone (branch deleted mid-run).
@@ -309,10 +337,26 @@ head_sha_from_ref() {
     return 1
 }
 
-# Base-policy rejections mean "protection not satisfied on this head" — stale
-# head, or the required check missing (the recursion-guard orphan case). Both
-# are recoverable by one update-branch + dispatch cycle. Anything else is a
-# real refusal: do not retry it.
+# Convergence gate: the PR object must agree with the pinned ls-remote tip
+# before the first merge attempt — otherwise the rollup just judged may
+# describe an older head than the one protection will evaluate (dead end 3).
+# Third-party pushes converge the PR view quickly, so a few quick retries
+# over ~30 s suffice; a view that never catches up means the head is
+# orphaned in the PR API — only a dependabot rebase repairs that, and the
+# caller treats non-zero exactly like a MISSING check (recovery, not error).
+head_converged() {
+    local num="$1" sha="$2" oid i
+    for i in 1 2 3 4 5 6; do
+        oid="$(gh pr view "$num" --json headRefOid --jq .headRefOid 2>/dev/null || true)"
+        [ "$oid" = "$sha" ] && return 0
+        sleep 5
+    done
+    return 1
+}
+
+# Base-policy rejections mean "protection not satisfied on this head" — the
+# one family a dependabot rebase can fix (stale head, or the required check
+# missing on an orphan). Anything else is a real refusal: do not retry it.
 is_base_policy_rejection() {
     local msg
     msg="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
@@ -332,9 +376,10 @@ merge_pr() {
 }
 
 # ONE rerun attempt of the failed jobs (Maven Central 429s are the known
-# flake family). Run id comes from the failed check's details_url; requires
-# actions:write, granted at the workflow level. URLs without a run id (or
-# commit statuses without details) simply cannot rerun.
+# flake family). Run id comes from the failed check's rollup link; requires
+# actions:write, granted at the workflow level. Links without a run id (or
+# third-party checks like Xcode Cloud without Actions runs) simply cannot
+# rerun.
 rerun_failed() {
     local ids id
     ids="$(printf '%s' "$FAILED_LINKS" | tr ',' '\n' \
@@ -351,9 +396,32 @@ rerun_failed() {
     return 0
 }
 
-# The real-mode cascade for one SAFE PR: pin the head, judge ITS checks,
-# merge if the required check is green — update-branch only as part of the
-# recovery cycle, never proactively. Any negative outcome skips; the next
+# Wait until dependabot actually serves the rebase: the branch tip must MOVE
+# away from the pinned sha. Only ls-remote is truth here — headRefOid lags
+# (dead end 3), so the first ref that differs IS the rebase. Returns 0 with
+# the new tip in PR_SHA; 1 on timeout or budget exhaustion (dependabot may
+# not serve commands from the Actions bot, or may just be slow — the caller
+# prints SKIPPED-NOREBASE / LEFT-BUDGET accordingly and the PR survives for
+# manual / next-week handling).
+wait_for_rebase() {
+    local branch="$1" old_sha="$2"
+    local rebase_deadline=$(( $(date +%s) + REBASE_WAIT_MIN * 60 ))
+    while :; do
+        if head_sha_from_ref "$branch" && [ "$PR_SHA" != "$old_sha" ]; then
+            return 0
+        fi
+        if ! budget_left; then
+            return 1
+        fi
+        [ "$(date +%s)" -lt "$rebase_deadline" ] || return 1
+        sleep "$POLL_SLEEP_SEC"
+    done
+}
+
+# The real-mode cascade for one SAFE PR: pin the head from the ref, judge
+# the PR's OWN rollup, merge if the required check is green AND the PR view
+# has converged onto the pinned tip. No extra CI is ever manufactured; any
+# negative outcome skips (or asks dependabot to rebase), and the next
 # scheduled run retries whatever survived.
 process_safe() {
     local num="$1" dep="$2" from="$3" to="$4" branch="$5" rc=0
@@ -374,18 +442,27 @@ process_safe() {
     local head_sha="$PR_SHA"
 
     rc=0
-    wait_checks "$head_sha" || rc=$?
+    wait_checks "$num" || rc=$?
     if [ "$rc" -eq 2 ]; then
         rerun_failed
-        # Give the rerun time to flip the checks to pending before judging.
-        sleep 30
+        # Give the rerun time to flip the rollup buckets back to pending
+        # before judging again.
+        sleep "$POLL_SLEEP_SEC"
         rc=0
-        wait_checks "$head_sha" || rc=$?
+        wait_checks "$num" || rc=$?
     fi
 
     if [ "$rc" -eq 0 ]; then
         # Primary weekly path: fresh green heads merge straight — no
-        # update-branch, no extra CI.
+        # update-branch, no dispatch, no extra CI.
+        if ! head_converged "$num" "$head_sha"; then
+            # The PR view never caught up with the true tip: judging the
+            # rollup against a moved tip is what broke live run #2 — treat
+            # it like a MISSING check (recovery), not an error.
+            echo "automerge: #$num PR view stale after 30 s — heading into recovery" >&2
+            recovery_cycle "$num" "$dep" "$from" "$to" "$branch" "$head_sha"
+            return 0
+        fi
         if merge_pr "$num"; then
             printf 'AUTOMERGED: #%s %s %s -> %s\n' "$num" "$dep" "$from" "$to"
             merged=$((merged + 1))
@@ -393,7 +470,7 @@ process_safe() {
             return 0
         fi
         if is_base_policy_rejection "$MERGE_ERR"; then
-            recovery_cycle "$num" "$dep" "$from" "$to" "$branch"
+            recovery_cycle "$num" "$dep" "$from" "$to" "$branch" "$head_sha"
             return 0
         fi
         printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (merge rejected: %s)\n' \
@@ -419,80 +496,80 @@ process_safe() {
         skipped=$((skipped + 1))
         ;;
     4)
-        # Orphan head: the required check never even started (update-branch'd
-        # by an earlier run, or CI was never triggered). Same recovery as a
-        # policy rejection — the dispatch is what gives the head its check.
-        recovery_cycle "$num" "$dep" "$from" "$to" "$branch"
+        # Orphan head: the required check never even appeared in the rollup
+        # (an earlier run moved the branch with GITHUB_TOKEN — the
+        # recursion guard means CI was never triggered and never will be).
+        # Same recovery as a policy rejection.
+        recovery_cycle "$num" "$dep" "$from" "$to" "$branch" "$head_sha"
         ;;
     esac
     return 0
 }
 
-# ONE recovery cycle for heads protection cannot merge as-is: fold main in
-# (update-branch), then MAKE the required check exist on the new head by
-# dispatching ci.yml, wait, merge again. Why the dispatch works where the
-# update-branch push silently didn't: the GITHUB_TOKEN recursion guard blocks
-# push/pull_request events from token pushes, but workflow_dispatch is the
-# one event a token may still trigger. `--ref <branch>` resolves ci.yml ON
-# THAT BRANCH — dependabot branches always carry main's latest ci.yml because
-# protection forces up-to-date merges — and the `-f ref=<tip>` input pins the
-# checkout to the exact tip, so a concurrent dependabot rebase cannot desync
-# what CI validates from what the check attaches to. The tip comes from the
-# ref again (ls-remote), NOT from the PR API — headRefOid lags update-branch
-# by minutes (live run 52539654230: dispatched CI attached to the true tips
-# while every verdict judged the stale pre-update shas).
+# ONE recovery cycle for heads protection cannot merge as-is. The script
+# NEVER touches the branch — update-branch pushes with GITHUB_TOKEN, which
+# triggers NO workflows (dead end 1), and a self-dispatched ci.yml run goes
+# green on the sha but is invisible to the PR rollup the merge evaluates
+# (dead end 2). The only pushes that carry GENUINE PR CI are dependabot's
+# own, so the recovery asks dependabot, via its comment command, to rebase:
+# its push is third-party, triggers the real pull_request CI, and the rollup
+# becomes genuinely green — the second merge then succeeds for the right
+# reason, with protection genuinely satisfied (no --admin on purpose).
 recovery_cycle() {
-    local num="$1" dep="$2" from="$3" to="$4" branch="$5" rc=0 dispatch_err
+    local num="$1" dep="$2" from="$3" to="$4" branch="$5" old_sha="$6" rc=0 comment_err
 
-    # "No commits between" (= already current) is fine: the head stays as-is
-    # and the dispatch below is precisely what gives it a required check. A
-    # conflict leaves the merge attempt to be rejected again (dependabot
-    # rebases the branch on its own).
-    if ! gh pr update-branch "$num" >/dev/null 2>&1; then
-        echo "automerge: #$num branch not updated (already current, or conflict)" >&2
+    # (a) The comment command is the whole repair request; pull-requests:write
+    #     (already granted at the workflow level) is enough to post it.
+    if ! comment_err="$(gh pr comment "$num" --body "@dependabot rebase" 2>&1)"; then
+        printf 'SKIPPED-COMMENT: #%s %s %s -> %s (comment failed: %s)\n' \
+            "$num" "$dep" "$from" "$to" "$(printf '%s' "$comment_err" | head -n 1)"
+        skipped=$((skipped + 1))
+        return 0
     fi
 
-    if ! head_sha_from_ref "$branch"; then
-        printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (cannot re-read PR head after update-branch)\n' \
-            "$num" "$dep" "$from" "$to"
+    # (b) Wait for dependabot's own push to move the tip. An unchanged tip =
+    #     the command was not served (the Actions bot may not be a trusted
+    #     command author, or the bot is just slow): the PR survives for
+    #     manual / next-week handling.
+    if ! wait_for_rebase "$branch" "$old_sha"; then
+        if ! budget_left; then
+            printf 'LEFT-BUDGET: #%s %s %s -> %s (TIME_BUDGET_MIN=%s exhausted)\n' \
+                "$num" "$dep" "$from" "$to" "$TIME_BUDGET_MIN"
+        else
+            printf 'SKIPPED-NOREBASE: #%s %s %s -> %s (branch tip unchanged after REBASE_WAIT_MIN=%s)\n' \
+                "$num" "$dep" "$from" "$to" "$REBASE_WAIT_MIN"
+        fi
         skipped=$((skipped + 1))
         return 0
     fi
     local new_sha="$PR_SHA"
 
-    if ! dispatch_err="$(gh workflow run ci.yml --ref "$branch" -f "ref=$new_sha" 2>&1)"; then
-        printf 'SKIPPED-DISPATCH: #%s %s %s -> %s (ci.yml dispatch failed on %s: %s)\n' \
-            "$num" "$dep" "$from" "$to" "$branch" \
-            "$(printf '%s' "$dispatch_err" | head -n 1)"
-        skipped=$((skipped + 1))
-        return 0
-    fi
-
+    # (c) The rebase is dependabot's own push — a genuine pull_request CI run
+    #     now lands in the rollup. Wait with the normal caps.
     rc=0
-    wait_checks "$new_sha" || rc=$?
+    wait_checks "$num" || rc=$?
     if [ "$rc" -eq 2 ]; then
         rerun_failed
-        sleep 30
+        sleep "$POLL_SLEEP_SEC"
         rc=0
-        wait_checks "$new_sha" || rc=$?
+        wait_checks "$num" || rc=$?
     fi
 
     case "$rc" in
     0)
-        # NO --admin on purpose: protection must be genuinely satisfied.
+        # (d) Merge again; a second rejection, any language, is a skip.
         if merge_pr "$num"; then
             printf 'AUTOMERGED: #%s %s %s -> %s\n' "$num" "$dep" "$from" "$to"
             merged=$((merged + 1))
             git fetch origin main >/dev/null 2>&1 || true
         else
-            # Second rejection, any language: skip — dependabot will rebase.
             printf 'SKIPPED-BLOCKED: #%s %s %s -> %s (merge rejected after recovery: %s)\n' \
                 "$num" "$dep" "$from" "$to" "$(printf '%s' "$MERGE_ERR" | head -n 1)"
             skipped=$((skipped + 1))
         fi
         ;;
     2)
-        printf 'SKIPPED-RED-CI: #%s %s %s -> %s (recovered head still red after one rerun)\n' \
+        printf 'SKIPPED-RED-CI: #%s %s %s -> %s (rebased head still red after one rerun)\n' \
             "$num" "$dep" "$from" "$to"
         skipped=$((skipped + 1))
         ;;
@@ -507,7 +584,7 @@ recovery_cycle() {
         skipped=$((skipped + 1))
         ;;
     4)
-        printf 'SKIPPED-MISSING: #%s %s %s -> %s (%s never appeared on the recovered head %s)\n' \
+        printf 'SKIPPED-MISSING: #%s %s %s -> %s (%s never appeared in the rollup of the rebased head %s)\n' \
             "$num" "$dep" "$from" "$to" "$REQUIRED_CHECK_NAME" "$new_sha"
         skipped=$((skipped + 1))
         ;;
@@ -526,8 +603,8 @@ main() {
         shift
     done
 
-    for v in TIME_BUDGET_MIN PER_PR_WAIT_MIN REQUIRED_GRACE_MIN; do
-        [[ "${!v}" =~ ^[0-9]+$ ]] || die "$v must be a number of minutes (got '${!v}')"
+    for v in TIME_BUDGET_MIN PER_PR_WAIT_MIN REQUIRED_GRACE_MIN REBASE_WAIT_MIN POLL_SLEEP_SEC; do
+        [[ "${!v}" =~ ^[0-9]+$ ]] || die "$v must be a number (got '${!v}')"
     done
     # Interpolated into a jq program below — keep it quote-free.
     local name_re='^[A-Za-z0-9 ._/-]+$'
@@ -540,9 +617,10 @@ main() {
 
     # Dependabot-authored PRs only, oldest first: merges move main, and
     # working from the oldest head keeps the cascade order stable.
-    # headRefName rides along because the head SHA itself must come from the
-    # git ref (see head_sha_from_ref) — the PR API's headRefOid is the one
-    # field we must not trust.
+    # headRefName rides along because the head SHA must come from the git
+    # ref (see head_sha_from_ref): the PR API's headRefOid lags the ref
+    # (dead end 3) and is read only as the convergence gate before the
+    # first merge attempt — never as the tip itself.
     local pr_lines num title branch total=0 merged=0 skipped=0 line rest
     pr_lines="$(gh pr list --state open --limit 50 \
         --json number,title,author,headRefName \

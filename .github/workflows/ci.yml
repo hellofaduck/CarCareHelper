@@ -15,11 +15,12 @@ on:
         description: Commit to validate; empty = the triggering event's sha
         required: false
         type: string
-  # scripts/automerge-dependabot.sh dispatches this to put the required
-  # "pipeline" check on heads the GITHUB_TOKEN recursion guard orphaned (a
-  # token's update-branch push triggers no workflows; workflow_dispatch is
-  # the one event a token may still fire). Same optional ref pin as the
-  # workflow_call input above — one shared block by YAML alias.
+  # Manually dispatchable pipeline (also used by release.yml's release-bump
+  # temp-branch flow to put a "pipeline" check on the exact bump sha). NB: a
+  # check created this way exists on the SHA but never enters a PR's check
+  # rollup — it satisfies direct-push evaluation, not PR merges (the automerge
+  # recovery asks @dependabot to rebase instead). Same optional ref pin as
+  # the workflow_call input above — one shared block by YAML alias.
   workflow_dispatch:
     inputs: *ci_ref_input
 
