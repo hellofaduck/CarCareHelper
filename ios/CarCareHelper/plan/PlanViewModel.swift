@@ -350,7 +350,8 @@ struct OilProposalCardModel {
 /// State holder of the Plan tab (the counterpart of Android's
 /// `PlanViewModel`): the OPEN plans list with due badges, the plan mutations
 /// (form save, done with the replan ask, cancel, delete), the hidden
-/// cancelled section, the insurance policies and the evaluated «Time to
+/// cancelled section, the personal to-do list with its archive and mutations
+/// (issue #39), the insurance policies and the evaluated «Time to
 /// change the oil» proposal card. The reminders block, the preset editor and
 /// the calendar hand-off stay out of scope for now. Data arrives through the
 /// Kotlin Flow bridge — every callback runs on the main thread (documented
@@ -383,6 +384,14 @@ final class PlanViewModel {
     /// repository (id) order — the rows cancel kept (Android PlanViewModel
     /// docstring: "cancel keeps the row with CANCELLED status").
     private(set) var cancelledRows: [CancelledPlanRow] = []
+    /// The selected car's ACTIVE personal to-dos (`completedAtEpochDay == nil`),
+    /// repository (id) order — the Tasks section above the plans (issue #39,
+    /// the iOS counterpart of the Android Plan tab's to-do list).
+    private(set) var activeTodos: [TodoItemEntity] = []
+    /// The selected car's archived (completed) to-dos, newest completion
+    /// first (observeArchivedForVehicle orders by completedAtEpochDay DESC) —
+    /// the collapsed task archive below the active rows.
+    private(set) var archivedTodos: [TodoItemEntity] = []
     /// The car's insurance policies, repository (id) order — the section
     /// under the plans (Android observes the same
     /// `insuranceRepository.observeForVehicle`, PlanViewModel.kt:181).
@@ -419,6 +428,8 @@ final class PlanViewModel {
     private var cancelledSubscription: FlowSubscription?
     private var insuranceSubscription: FlowSubscription?
     private var oilOverviewSubscription: FlowSubscription?
+    private var todosActiveSubscription: FlowSubscription?
+    private var todosArchivedSubscription: FlowSubscription?
     /// The per-open-policy attachment stream of the editor sheet — owned
     /// explicitly by `observeInsuranceAttachments`, not by start()/stop()
     /// (a sheet can be up while the tab streams run, and the ephemeral
@@ -460,6 +471,8 @@ final class PlanViewModel {
         cancelledSubscription?.cancel()
         insuranceSubscription?.cancel()
         oilOverviewSubscription?.cancel()
+        todosActiveSubscription?.cancel()
+        todosArchivedSubscription?.cancel()
         insuranceAttachmentsSubscription?.cancel()
     }
 
@@ -475,7 +488,8 @@ final class PlanViewModel {
         // the re-opened streams deliver fresh snapshots; also avoid a second
         // subscribe if vehicles emitted synchronously during subscribeVehicles.
         if selectedVehicleId != nil, plansSubscription == nil, odometerSubscription == nil,
-           insuranceSubscription == nil, oilOverviewSubscription == nil {
+           insuranceSubscription == nil, oilOverviewSubscription == nil,
+           todosActiveSubscription == nil, todosArchivedSubscription == nil {
             subscribeSelectedVehicleData(clearExisting: false)
         }
     }
@@ -492,6 +506,8 @@ final class PlanViewModel {
         cancelledSubscription?.cancel()
         insuranceSubscription?.cancel()
         oilOverviewSubscription?.cancel()
+        todosActiveSubscription?.cancel()
+        todosArchivedSubscription?.cancel()
         insuranceAttachmentsSubscription?.cancel()
         vehiclesSubscription = nil
         presetsSubscription = nil
@@ -500,6 +516,8 @@ final class PlanViewModel {
         cancelledSubscription = nil
         insuranceSubscription = nil
         oilOverviewSubscription = nil
+        todosActiveSubscription = nil
+        todosArchivedSubscription = nil
         insuranceAttachmentsSubscription = nil
         insuranceAttachments = []
     }
@@ -554,26 +572,34 @@ final class PlanViewModel {
         cancelled = []
         odometerEntries = []
         oilOverview = nil
+        activeTodos = []
+        archivedTodos = []
         rebuildDerivedState()
     }
 
     /// (Re)subscribes the OPEN plans + CANCELLED plans + odometer +
-    /// insurances + oil overview of the selected car, cancelling the previous
-    /// subscriptions first — the bridge keeps collecting until cancelled. The
-    /// status split lives in the repository queries themselves
-    /// (observeOpenForVehicle / observeCancelledForVehicle, both ORDER BY id
-    /// like Android reads them).
+    /// insurances + oil overview + to-dos (active and archived, issue #39) of
+    /// the selected car, cancelling the previous subscriptions first — the
+    /// bridge keeps collecting until cancelled. The status split lives in the
+    /// repository queries themselves (observeOpenForVehicle /
+    /// observeCancelledForVehicle / observeActiveForVehicle /
+    /// observeArchivedForVehicle — id order, except the archive, newest
+    /// completion first, like Android reads them).
     private func subscribeSelectedVehicleData(clearExisting: Bool) {
         plansSubscription?.cancel()
         odometerSubscription?.cancel()
         cancelledSubscription?.cancel()
         insuranceSubscription?.cancel()
         oilOverviewSubscription?.cancel()
+        todosActiveSubscription?.cancel()
+        todosArchivedSubscription?.cancel()
         plansSubscription = nil
         odometerSubscription = nil
         cancelledSubscription = nil
         insuranceSubscription = nil
         oilOverviewSubscription = nil
+        todosActiveSubscription = nil
+        todosArchivedSubscription = nil
         if clearExisting {
             clearSelectedVehicleData()
         }
@@ -627,6 +653,28 @@ final class PlanViewModel {
                 guard let self, self.isRunning, self.selectedVehicleId == vehicleId else { return }
                 self.oilOverview = element as? OilOverview
                 self.rebuildDerivedState()
+            },
+            onError: { [weak self] error in self?.logStreamFailure(error) },
+            onDone: {},
+        )
+        // The personal to-dos of the selected car (issue #39): the active /
+        // archived split lives in the two repository queries, the rows need
+        // no derivation — the entities land in state directly, like the
+        // insurances stream above does.
+        todosActiveSubscription = FlowBridgeKt.subscribe(
+            dependencies.todoItemRepository.observeActiveForVehicle(vehicleId: vehicleId),
+            onEach: { [weak self] element in
+                guard let self, self.isRunning, self.selectedVehicleId == vehicleId else { return }
+                self.activeTodos = (element as? [TodoItemEntity]) ?? []
+            },
+            onError: { [weak self] error in self?.logStreamFailure(error) },
+            onDone: {},
+        )
+        todosArchivedSubscription = FlowBridgeKt.subscribe(
+            dependencies.todoItemRepository.observeArchivedForVehicle(vehicleId: vehicleId),
+            onEach: { [weak self] element in
+                guard let self, self.isRunning, self.selectedVehicleId == vehicleId else { return }
+                self.archivedTodos = (element as? [TodoItemEntity]) ?? []
             },
             onError: { [weak self] error in self?.logStreamFailure(error) },
             onDone: {},
@@ -772,6 +820,79 @@ final class PlanViewModel {
     /// (Android deletePlan; "cancel" keeps the row, delete discards it).
     func deletePlan(id: Int64) {
         let repository = dependencies.plannedMaintenanceRepository
+        Task {
+            do {
+                try await repository.deleteById(id: id)
+            } catch {
+                logWriteFailure(error)
+            }
+        }
+    }
+
+    // MARK: - Todo mutations (issue #39, the Android Plan tab's to-do list)
+
+    /// Creates a to-do, or updates the row `input.id` names — fire-and-forget
+    /// write with the stream as source of truth (`id == 0` inserts). The
+    /// creation day is preserved on edit: a new row is born at today's epoch
+    /// day, an edited row keeps the `createdAtEpochDay` of the row the form
+    /// loaded (the params carry the field explicitly, so the original is read
+    /// back from the observed active list here — the Android saveTodo
+    /// counterpart).
+    func saveTodo(_ input: TodoFormInput) {
+        guard let vehicleId = selectedVehicleId else { return }
+        let createdAtEpochDay = activeTodos.first { $0.id == input.id }?.createdAtEpochDay
+            ?? PartsLogic.todayEpochDay()
+        let repository = dependencies.todoItemRepository
+        Task {
+            do {
+                // Boxed Kotlin optionals are built here, at the boundary —
+                // the established convention (see savePlan).
+                _ = try await repository.save(params: TodoItemParams(
+                    id: input.id,
+                    vehicleId: vehicleId,
+                    title: input.title,
+                    note: input.note,
+                    dueAtEpochDay: input.dueAtEpochDay.map { KotlinLong(longLong: $0) },
+                    remindBeforeMinutes: input.remindBeforeMinutes.map { KotlinInt(int: $0) },
+                    createdAtEpochDay: createdAtEpochDay,
+                ))
+            } catch {
+                logWriteFailure(error)
+            }
+        }
+    }
+
+    /// Toggles a to-do's completion: done archives the row at today's epoch
+    /// day (`completedAtEpochDay`), restore sends it back to the active list
+    /// with the completion cleared (Android setTodoCompleted counterpart;
+    /// the row itself is untouched apart from that one column).
+    func setTodoCompleted(
+        id: Int64,
+        completed: Bool,
+    ) {
+        let repository = dependencies.todoItemRepository
+        Task {
+            do {
+                // Boxed Kotlin optional captured into a local first — the
+                // established boundary convention (see savePlan).
+                let completedAtEpochDay = completed
+                    ? KotlinLong(longLong: PartsLogic.todayEpochDay())
+                    : nil
+                try await repository.setCompletedAt(
+                    id: id,
+                    completedAtEpochDay: completedAtEpochDay,
+                )
+            } catch {
+                logWriteFailure(error)
+            }
+        }
+    }
+
+    /// Removes a to-do row outright — the way out of the task archive
+    /// (Android deleteTodo; completing keeps the row in the archive, delete
+    /// discards it).
+    func deleteTodo(id: Int64) {
+        let repository = dependencies.todoItemRepository
         Task {
             do {
                 try await repository.deleteById(id: id)

@@ -4,7 +4,8 @@ import Shared
 /// The Plan tab: the selected car's OPEN maintenance plans with their
 /// due-status chips, the plan mutations (add/edit form, «Done» with the
 /// replan ask, cancel, delete), the hidden section of the plans cancel
-/// kept, the insurance policies, the «Time to change the oil» proposal
+/// kept, the personal to-do list with its archive (issue #39), the
+/// insurance policies, the «Time to change the oil» proposal
 /// card and the «To calendar» hand-off (CalendarHandoff: the system event
 /// editor prefilled with the plan's due day — Android's ACTION_INSERT
 /// counterpart) — the iOS counterpart of Android's PlanScreen (ui/plan/
@@ -21,6 +22,15 @@ struct PlanTabView: View {
     /// editing that row — Android PlanDialogState.editingInsuranceId
     /// semantics, hoisted to view state.
     @State private var insuranceFormTarget: InsuranceFormTarget?
+    /// Which to-do the item form is open for: 0 = creating, >0 = editing
+    /// that row (issue #39) — the plan form's target semantics mirrored.
+    @State private var todoFormTarget: TodoFormTarget?
+    /// The to-do awaiting the delete confirmation (the cancelled-plans
+    /// deleteTarget idiom, for the task archive rows).
+    @State private var todoDeleteTarget: Int64?
+    /// The task archive opens on request only — the collapsed-section idiom
+    /// of the cancelled plans (PartsTabView's archive is the precedent).
+    @State private var archivedTodosExpanded = false
     /// The open plan awaiting the replan-or-remove ask («Done»).
     @State private var doneTarget: Int64?
     /// The plan awaiting the delete confirmation (Android deletingPlanId).
@@ -63,7 +73,8 @@ struct PlanTabView: View {
                 .multilineTextAlignment(.center)
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.cards.isEmpty, model.cancelledRows.isEmpty, model.insurances.isEmpty {
+        } else if model.cards.isEmpty, model.cancelledRows.isEmpty, model.insurances.isEmpty,
+                  model.activeTodos.isEmpty, model.archivedTodos.isEmpty {
             // The car exists but has nothing at all — Android's plans-section
             // empty hint (plan_no_plans + plan_no_plans_hint). With at least
             // one policy present the sections render with their own hints,
@@ -91,6 +102,7 @@ struct PlanTabView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            todosSection
             plansSection
             cancelledSection
             insurancesSection
@@ -130,6 +142,37 @@ struct PlanTabView: View {
                     model.deleteInsurance(id: target.id)
                 },
             )
+        }
+        .sheet(item: $todoFormTarget) { target in
+            TodoFormView(
+                editing: target.id == 0
+                    ? nil
+                    : model.activeTodos.first(where: { $0.id == target.id }),
+                onSave: { input in
+                    // Close first, then save — the plan form's Android
+                    // callback contract (PlanDialogs.kt:55-58).
+                    todoFormTarget = nil
+                    model.saveTodo(input)
+                },
+                onCancel: { todoFormTarget = nil },
+            )
+        }
+        .alert(
+            Text("delete_confirm_title"),
+            isPresented: Binding(
+                get: { todoDeleteTarget != nil },
+                set: { if !$0 { todoDeleteTarget = nil } },
+            ),
+            presenting: todoDeleteTarget,
+        ) { id in
+            // The archive-row delete asks like the cancelled-plans one; the
+            // catalog has no to-do-specific warning line, so the title-only
+            // alert carries the ask (Delete? — Delete/Cancel).
+            Button("action_delete", role: .destructive) {
+                todoDeleteTarget = nil
+                model.deleteTodo(id: id)
+            }
+            Button("action_cancel", role: .cancel) { todoDeleteTarget = nil }
         }
         .alert(
             Text("delete_confirm_title"),
@@ -181,6 +224,91 @@ struct PlanTabView: View {
             // localized by the OS — the same shape as the maps hand-off
             // fallback (ServicesTabView; Android shows a plain
             // plan_no_calendar_app Toast there, PlanDialogs.kt:323-326).
+        }
+    }
+
+    /// The personal to-do list of the selected car (issue #39): placed after
+    /// the reminders block and before the plans block on Android — the
+    /// reminders block is not on iOS yet, so the section lands directly
+    /// above the plans one. Rows show only the title and a checkbox (the
+    /// note and the dates live in the item form), the header carries the
+    /// Add affordance, the completed rows collapse into the task archive.
+    @ViewBuilder
+    private var todosSection: some View {
+        Section {
+            ForEach(model.activeTodos, id: \.id) { todo in
+                todoRow(todo)
+            }
+        } header: {
+            // The plans header's SectionHeader idiom — title plus the add
+            // affordance.
+            HStack {
+                Text("plan_section_todos")
+                Spacer()
+                Button("plan_add_todo") { openTodoForm(0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .textCase(nil) // keep the locale's own casing, no ALL CAPS
+        }
+        // The task archive below the active rows, only when non-empty — the
+        // cancelled-plans collapsed-section idiom (DisclosureGroup on view
+        // state; PartsTabView's archive is the precedent).
+        if !model.archivedTodos.isEmpty {
+            Section {
+                DisclosureGroup(isExpanded: $archivedTodosExpanded) {
+                    ForEach(model.archivedTodos, id: \.id) { todo in
+                        archivedTodoRow(todo)
+                    }
+                } label: {
+                    Text("todo_archive_title")
+                }
+            }
+        }
+    }
+
+    /// One active to-do row: the leading checkbox completes (archive) the
+    /// item, tapping the row opens the item form — the list never previews
+    /// the note or the date (issue #39's deliberately plain rows).
+    private func todoRow(_ todo: TodoItemEntity) -> some View {
+        HStack(spacing: Theme.cardSpacing) {
+            Button {
+                model.setTodoCompleted(id: todo.id, completed: true)
+            } label: {
+                Image(systemName: "circle")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            Text(verbatim: todo.title)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { openTodoForm(todo.id) }
+    }
+
+    /// One archived to-do: checked toggle (tap restores the item back to the
+    /// active rows), muted title, delete via the swipe — the cancelled-plans
+    /// row shape.
+    private func archivedTodoRow(_ todo: TodoItemEntity) -> some View {
+        HStack(spacing: Theme.cardSpacing) {
+            Button {
+                model.setTodoCompleted(id: todo.id, completed: false)
+            } label: {
+                Image(systemName: "checkmark.circle.fill")
+            }
+            .buttonStyle(.borderless)
+            Text(verbatim: todo.title)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) {
+                todoDeleteTarget = todo.id
+            } label: {
+                Label("action_delete", systemImage: "trash")
+            }
         }
     }
 
@@ -410,6 +538,13 @@ struct PlanTabView: View {
         insuranceFormTarget = InsuranceFormTarget(id: id)
     }
 
+    /// Opens the to-do item form: 0 creates a new to-do, otherwise the row
+    /// must still be there — the plan form's vanished-row rule mirrored.
+    private func openTodoForm(_ id: Int64) {
+        guard id == 0 || model.activeTodos.contains(where: { $0.id == id }) else { return }
+        todoFormTarget = TodoFormTarget(id: id)
+    }
+
     /// The plan's title for the done dialog's message; the dialog dies with
     /// its target, so a vanished row simply never shows a name.
     private func planTitle(_ id: Int64) -> String {
@@ -426,6 +561,12 @@ private struct PlanFormTarget: Identifiable {
 /// Which insurance policy the form sheet is open for — the Identifiable
 /// wrapper around the Android editingInsuranceId (0 = creating).
 private struct InsuranceFormTarget: Identifiable {
+    let id: Int64
+}
+
+/// Which to-do the item form sheet is open for (issue #39) — the Identifiable
+/// wrapper around the to-do id (0 = creating).
+private struct TodoFormTarget: Identifiable {
     let id: Int64
 }
 

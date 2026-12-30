@@ -33,6 +33,7 @@ final class AppDependencies {
     let oilRepository: OilRepository
     let tireSetRepository: TireSetRepository
     let attachmentRepository: AttachmentRepository
+    let todoItemRepository: TodoItemRepository
 
     /// Kept alive for the repositories it hands out — closing it invalidates
     /// the database connection pool (see `IosAppContainer.close`).
@@ -83,6 +84,7 @@ final class AppDependencies {
         oilRepository = container.oilRepository
         tireSetRepository = container.tireSetRepository
         attachmentRepository = container.attachmentRepository
+        todoItemRepository = container.todoItemRepository
     }
 
     isolated deinit {
