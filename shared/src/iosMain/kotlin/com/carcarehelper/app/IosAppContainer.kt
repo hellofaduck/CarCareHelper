@@ -12,6 +12,7 @@ import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
 import com.carcarehelper.app.data.repository.TireSetRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
 import kotlinx.coroutines.Dispatchers
 
@@ -41,6 +42,7 @@ class IosAppContainer(
     val oilRepository = OilRepository(database.oilCheckDao, database.oilReminderDao)
     val tireSetRepository = TireSetRepository(database.tireSetDao(), database.tireSetEventDao())
     val attachmentRepository = AttachmentRepository(database.attachmentDao())
+    val todoItemRepository = TodoItemRepository(database.todoItemDao)
 
     /**
      * Closes the database. Swift must call this before the app container is
@@ -86,6 +88,7 @@ fun createIosAppContainer(databasePath: String): IosAppContainer {
                 CarCareDatabase.MIGRATION_7_8,
                 CarCareDatabase.MIGRATION_8_9,
                 CarCareDatabase.MIGRATION_9_10,
+                CarCareDatabase.MIGRATION_10_11,
             )
             .setDriver(BundledSQLiteDriver())
             // Background query context for Room's suspending queries and flow

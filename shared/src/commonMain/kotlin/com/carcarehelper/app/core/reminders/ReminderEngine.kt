@@ -4,6 +4,8 @@ import com.carcarehelper.app.core.wear.Wear
 import com.carcarehelper.app.core.wear.WearThreshold
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 
@@ -56,23 +58,33 @@ data class OilReminderInput(
     val intervalKm: Int? = null,
 )
 
+/** An open to-do item with a due date and an advance-reminder lead. */
+data class TodoReminderInput(
+    val todoId: Long,
+    val title: String,
+    val dueAtEpochDay: Long,
+    val remindBeforeMinutes: Int,
+)
+
 /**
  * One notification-worthy fact, deduplicated by [key] on the consumer side.
  *
- * For parts, [threshold] is set and [level] is null; for insurances it is the
- * other way around ([level] is one of "30", "14", "3", "overdue").
+ * For parts and plans, [threshold] is set and [level] is null; for insurances
+ * and to-dos it is the other way around ([level] is one of "30", "14", "3",
+ * "overdue" or "due").
  * [dueAtEpochDay]/[dueAtKm] carry the best due-date/due-odometer estimate
  * available for the tracked dimension(s), null when not applicable.
  * [vehicleName] is filled in by the notification worker so every reminder
  * says which car it is about; the pure engine leaves it null.
  *
  * [subjectKey] names the thing reminded about beneath its levels — "part:<id>",
- * "insurance:<id>", "plan:<id>" or "oil:<vehicleId>" — and [basis] is what the
- * reminder rests on (a part's install point and service life, a policy's end
- * date, an oil check's date and interval, a plan's due point). A user decision
- * to dismiss or snooze belongs to the subject and holds only while its basis
+ * "insurance:<id>", "plan:<id>", "oil:<vehicleId>" or "todo:<id>" — and
+ * [basis] is what the reminder rests on (a part's install point and service
+ * life, a policy's end date, an oil check's date and interval, a plan's due
+ * point, a to-do's due day plus its reminder lead). A user decision to
+ * dismiss or snooze belongs to the subject and holds only while its basis
  * is unchanged: reinstalled parts, renewed policies, freshly recorded oil
- * checks and re-dated plans remind again.
+ * checks, re-dated plans and re-dated or re-led to-dos remind again.
  */
 data class Reminder(
     val key: String,
@@ -167,7 +179,22 @@ object ReminderEngine {
      * or without a single check produces no oil reminder at all — the cadence
      * never starts from the config alone, only from a check the user actually
      * wrote down.
+     *
+     * A [TodoReminderInput] has no escalation levels — it fires exactly once
+     * per due cycle, when [nowEpochMillis] reaches the due day's local
+     * midnight pulled back by the reminder lead (key "todo:<id>:due", level
+     * "due"). [nowEpochMillis] is the to-do clock: the notification worker
+     * passes the wall clock, while the default of 0 keeps every to-do silent,
+     * so existing callers and tests are unaffected. The basis names the due
+     * day and the lead, so re-dating a to-do or changing its lead starts a
+     * fresh notification cycle — the same basis semantics every other
+     * reminder kind follows.
+     *
+     * LongParameterList is suppressed: the defaulted tail (oil, plans, todos,
+     * nowEpochMillis) grows one orthogonal, backward-compatible input kind at
+     * a time.
      */
+    @Suppress("LongParameterList")
     fun evaluate(
         parts: List<PartReminderInput>,
         insurances: List<InsuranceReminderInput>,
@@ -175,11 +202,14 @@ object ReminderEngine {
         currentKm: Int,
         oil: List<OilReminderInput> = emptyList(),
         plans: List<PlannedMaintenanceInput> = emptyList(),
+        todos: List<TodoReminderInput> = emptyList(),
+        nowEpochMillis: Long = 0L,
     ): List<Reminder> =
         parts.mapNotNull { partReminder(it, today, currentKm) } +
             insurances.mapNotNull { insuranceReminder(it, today) } +
             plans.mapNotNull { planReminder(it, today, currentKm) } +
-            oil.mapNotNull { oilReminder(it, today, currentKm) }
+            oil.mapNotNull { oilReminder(it, today, currentKm) } +
+            todos.mapNotNull { todoReminder(it, nowEpochMillis) }
 
     private fun partReminder(
         part: PartReminderInput,
@@ -389,4 +419,35 @@ object ReminderEngine {
             fractionOfInterval >= OIL_APPROACHING_FRACTION -> WearThreshold.APPROACHING
             else -> null
         }
+
+    /**
+     * A to-do reminds once its lead window opens: the trigger is the due
+     * day's local midnight pulled back by
+     * [TodoReminderInput.remindBeforeMinutes], and [nowEpochMillis] is the
+     * clock the caller brings (the notification worker passes the wall clock;
+     * [ReminderEngine.evaluate]'s default of 0 keeps every to-do silent). The
+     * basis names the due day and the lead: re-dating a to-do or changing its
+     * lead starts a fresh notification cycle, mirroring the plan basis.
+     */
+    private fun todoReminder(
+        input: TodoReminderInput,
+        nowEpochMillis: Long,
+    ): Reminder? {
+        val trigger =
+            LocalDate
+                .fromEpochDays(input.dueAtEpochDay.toInt())
+                .atStartOfDayIn(TimeZone.currentSystemDefault())
+                .toEpochMilliseconds() - input.remindBeforeMinutes * 60_000L
+        if (nowEpochMillis < trigger) return null
+        return Reminder(
+            key = "todo:${input.todoId}:due",
+            name = input.title,
+            threshold = null,
+            level = "due",
+            dueAtEpochDay = input.dueAtEpochDay,
+            dueAtKm = null,
+            subjectKey = "todo:${input.todoId}",
+            basis = "${input.dueAtEpochDay}|${input.remindBeforeMinutes}",
+        )
+    }
 }

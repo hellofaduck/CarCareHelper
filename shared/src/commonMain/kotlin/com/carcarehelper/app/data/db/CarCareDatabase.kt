@@ -17,6 +17,7 @@ import com.carcarehelper.app.data.db.dao.PlannedMaintenanceDao
 import com.carcarehelper.app.data.db.dao.ServicePresetDao
 import com.carcarehelper.app.data.db.dao.TireSetDao
 import com.carcarehelper.app.data.db.dao.TireSetEventDao
+import com.carcarehelper.app.data.db.dao.TodoItemDao
 import com.carcarehelper.app.data.db.dao.VehicleDao
 import com.carcarehelper.app.data.db.entity.AttachmentEntity
 import com.carcarehelper.app.data.db.entity.InsuranceEntity
@@ -30,10 +31,11 @@ import com.carcarehelper.app.data.db.entity.PlannedMaintenanceEntity
 import com.carcarehelper.app.data.db.entity.ServicePresetEntity
 import com.carcarehelper.app.data.db.entity.TireSetEntity
 import com.carcarehelper.app.data.db.entity.TireSetEventEntity
+import com.carcarehelper.app.data.db.entity.TodoItemEntity
 import com.carcarehelper.app.data.db.entity.VehicleEntity
 
 /**
- * Room database for the app, version 10.
+ * Room database for the app, version 11.
  *
  * Enum columns (categories, statuses, seasons) rely on Room's built-in
  * enum-to-name conversion: values are stored as TEXT with the enum constant
@@ -56,8 +58,9 @@ import com.carcarehelper.app.data.db.entity.VehicleEntity
         AttachmentEntity::class,
         OilCheckEntity::class,
         OilReminderEntity::class,
+        TodoItemEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 @ConstructedBy(CarCareDatabaseConstructor::class)
@@ -88,6 +91,8 @@ abstract class CarCareDatabase : RoomDatabase() {
     abstract val oilCheckDao: OilCheckDao
 
     abstract val oilReminderDao: OilReminderDao
+
+    abstract val todoItemDao: TodoItemDao
 
     companion object {
         /**
@@ -400,6 +405,31 @@ abstract class CarCareDatabase : RoomDatabase() {
                     connection.execSQL("ALTER TABLE `_new_parts` RENAME TO `parts`")
                     connection.execSQL(
                         "CREATE INDEX IF NOT EXISTS `index_parts_vehicleId` ON `parts` (`vehicleId`)",
+                    )
+                }
+            }
+
+        /**
+         * v10 → v11: the personal to-do list (issue #39). One fresh table, no
+         * existing-row changes: `todo_items` starts empty and plays by the
+         * same rules as on a fresh install. Column names are camelCase like
+         * every Room column here; the DDL must match schemas/.../11.json
+         * exactly or Room's post-migration validation throws.
+         */
+        val MIGRATION_10_11: Migration =
+            object : Migration(10, 11) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `todo_items` " +
+                            "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`vehicleId` INTEGER NOT NULL, `title` TEXT NOT NULL, `note` TEXT, " +
+                            "`dueAtEpochDay` INTEGER, `remindBeforeMinutes` INTEGER, " +
+                            "`completedAtEpochDay` INTEGER, `createdAtEpochDay` INTEGER NOT NULL, " +
+                            "FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) " +
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_todo_items_vehicleId` ON `todo_items` (`vehicleId`)",
                     )
                 }
             }

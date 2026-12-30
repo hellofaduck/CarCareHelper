@@ -28,6 +28,7 @@ import com.carcarehelper.app.data.repository.PartRepository
 import com.carcarehelper.app.data.repository.PlannedMaintenanceRepository
 import com.carcarehelper.app.data.repository.ServicePresetRepository
 import com.carcarehelper.app.data.repository.TireSetRepository
+import com.carcarehelper.app.data.repository.TodoItemRepository
 import com.carcarehelper.app.data.repository.VehicleRepository
 import com.carcarehelper.app.notifications.ReminderCoordinator
 import com.carcarehelper.app.notifications.ReminderCoordinatorDeps
@@ -129,6 +130,7 @@ class AppContainer(
                 CarCareDatabase.MIGRATION_7_8,
                 CarCareDatabase.MIGRATION_8_9,
                 CarCareDatabase.MIGRATION_9_10,
+                CarCareDatabase.MIGRATION_10_11,
             ).build()
 
     val vehicleRepository: VehicleRepository by lazy { VehicleRepository(database.vehicleDao()) }
@@ -152,6 +154,8 @@ class AppContainer(
     val plannedMaintenanceRepository: PlannedMaintenanceRepository by lazy {
         PlannedMaintenanceRepository(database.plannedMaintenanceDao())
     }
+
+    val todoItemRepository: TodoItemRepository by lazy { TodoItemRepository(database.todoItemDao) }
 
     val attachmentRepository: AttachmentRepository by lazy { AttachmentRepository(database.attachmentDao()) }
 
