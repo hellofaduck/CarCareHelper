@@ -48,8 +48,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Derived: major*10000 + minor*100 + patch → 0.1.0 = 100.
-        versionCode = 302
-        versionName = "0.3.2"
+        versionCode = 303
+        versionName = "0.3.3"
     }
 
     signingConfigs {
